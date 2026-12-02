@@ -495,11 +495,20 @@ fn apply_common_state(ui: &AppWindow, state: &AppViewState) {
 
 /// 更新选中设备的硬件详情属性（概览与无线页共享）
 pub(crate) fn apply_device_hardware_to_ui(ui: &AppWindow, state: &AppViewState) {
+    let selected = state.current_device();
     if let Some(detail) = state
         .selected_device_detail
         .as_ref()
-        .filter(|detail| detail.serial == state.current_serial())
+        .filter(|detail| selected.is_some_and(|device| device.serial == detail.serial))
     {
+        let has_value = |value: &str| !value.trim().is_empty();
+        let can_copy = selected
+            .is_some_and(|device| device.status == ikaros_domain::DeviceStatus::Device)
+            && has_value(&detail.serial)
+            && detail.imei.as_deref().is_some_and(has_value)
+            && detail.bluetooth_mac.as_deref().is_some_and(has_value);
+        ui.global::<App>()
+            .set_device_identifiers_available(can_copy);
         ui.global::<App>()
             .set_device_model(detail.model.clone().into());
         ui.global::<App>()
@@ -540,6 +549,7 @@ pub(crate) fn apply_device_hardware_to_ui(ui: &AppWindow, state: &AppViewState) 
         ui.global::<App>()
             .set_device_build_number(build_number.into());
     } else {
+        ui.global::<App>().set_device_identifiers_available(false);
         ui.global::<App>().set_device_model("暂无选中设备".into());
         ui.global::<App>().set_device_brand("-".into());
         ui.global::<App>().set_device_android_version("-".into());

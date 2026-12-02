@@ -48,6 +48,7 @@ impl AppStore {
             let _ = self.intent_sender.send(AppIntent::LoadDeviceDetail(serial));
         }
         if previous_serial != self.state.current_serial() {
+            self.state.selected_device_detail = None;
             self.reset_file_navigation();
             self.state.app_list.clear();
             self.reset_performance_device();
@@ -60,6 +61,7 @@ impl AppStore {
             let was_streaming = self.state.is_logcat_streaming;
             self.stop_logcat_stream();
             if changed_device {
+                self.state.selected_device_detail = None;
                 self.state.app_list.clear();
                 self.logs_ring_buffer.clear();
                 self.state.display_logs.clear();

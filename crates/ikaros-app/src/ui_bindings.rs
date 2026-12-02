@@ -378,29 +378,33 @@ pub fn bind_all(app: &AppWindow, tx: UnboundedSender<AppIntent>) {
         });
     }
 
-    // 点击参数卡片复制到系统剪贴板
     {
         let tx = tx.clone();
         app.global::<App>().on_copy_clipboard(move |text| {
-            let val = text.to_string();
-            if !val.is_empty() && val != "未知" {
-                match arboard::Clipboard::new() {
-                    Ok(mut cb) => {
-                        if let Err(e) = cb.set_text(&val) {
-                            tracing::warn!("写入系统剪贴板失败: {}", e);
-                        }
-                    }
-                    Err(e) => {
-                        tracing::warn!("初始化剪贴板实例失败: {}", e);
-                    }
-                }
-                let _ = tx.send(AppIntent::SetStatusMessage {
-                    message: format!("已复制到剪贴板: {}", val),
-                    is_busy: false,
-                });
-            }
+            copy_to_clipboard(&tx, text.as_str(), format!("已复制到剪贴板: {text}"));
         });
     }
+    app.global::<App>().on_copy_device_identifiers(move |text| {
+        copy_to_clipboard(&tx, text.as_str(), "已复制三项设备标识".into());
+    });
+}
+
+fn copy_to_clipboard(tx: &UnboundedSender<AppIntent>, text: &str, success_message: String) {
+    if text.is_empty() || text == "未知" {
+        return;
+    }
+    let message = match arboard::Clipboard::new().and_then(|mut clipboard| clipboard.set_text(text))
+    {
+        Ok(()) => success_message,
+        Err(error) => {
+            tracing::warn!("写入系统剪贴板失败: {error}");
+            format!("写入系统剪贴板失败: {error}")
+        }
+    };
+    let _ = tx.send(AppIntent::SetStatusMessage {
+        message,
+        is_busy: false,
+    });
 }
 
 fn pick_scrcpy_folder(current: &Path) -> Option<PathBuf> {

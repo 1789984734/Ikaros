@@ -21,6 +21,7 @@ export global App {
     in property <string> device_wifi_ip: "无法获取";
     in property <string> device_wifi_mac: "无法获取";
     in property <string> device_bluetooth_mac: "无法获取";
+    in property <bool> device_identifiers_available;
     in property <string> device_build_number: "未知";
     in property <bool> is_busy: false;
     in property <string> status_message: "就绪";
@@ -172,6 +173,7 @@ export global App {
     callback add_log_filter(string, string);
     pure callback complete_log_filter(string, int) -> [LogFilterCompletion];
     callback copy_clipboard(string);
+    callback copy_device_identifiers(string);
     callback scrcpy_path_changed();
     callback open_json_extractor(string);
     callback search_json_fields(string);
