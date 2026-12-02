@@ -117,6 +117,19 @@ export component AppWindow inherits Window {
             Rectangle { height: 6px; }
 
             Button {
+                text: "复制三项标识";
+                accessible-description: "复制 IMEI1、连接序列号（SN）和蓝牙 MAC 地址";
+                // 点选设备时索引先变化，详情随下一次状态更新到达。
+                enabled: App.device_identifiers_available && App.selected_device_index >= 0
+                    && App.selected_device_index < App.device_list.length
+                    && App.device_list[App.selected_device_index].serial == App.current_serial;
+                clicked => {
+                    App.copy_device_identifiers("IMEI1: " + App.device_imei
+                        + "\nSN: " + App.current_serial + "\n蓝牙 MAC: " + App.device_bluetooth_mac);
+                }
+            }
+
+            Button {
                 text: "🔄 刷新设备列表";
                 clicked => { App.refresh_devices(); }
             }

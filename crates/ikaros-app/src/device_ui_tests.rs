@@ -43,6 +43,81 @@ fn device_list() -> ModelRc<DeviceItemData> {
     ])))
 }
 
+fn identifier_state() -> crate::mvi::state::AppViewState {
+    let wireless = "192.0.2.10:5555";
+    let devices = ["USB123", wireless]
+        .into_iter()
+        .map(|serial| ikaros_domain::Device {
+            serial: serial.into(),
+            status: ikaros_domain::DeviceStatus::Device,
+            product: None,
+            model: Some("Test".into()),
+            device: None,
+            transport_id: None,
+        })
+        .collect();
+    crate::mvi::state::AppViewState {
+        devices,
+        selected_device_idx: 1,
+        selected_device_detail: Some(ikaros_domain::DeviceDetail {
+            serial: wireless.into(),
+            imei: Some("860000000000001".into()),
+            imei2: Some("860000000000002".into()),
+            bluetooth_mac: Some("AA:BB:CC:DD:EE:FF".into()),
+            ..Default::default()
+        }),
+        active_tab: 5,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn sidebar_copies_three_identifiers_only_when_ready_for_the_selected_device() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = AppWindow::new().unwrap();
+    let copied = Rc::new(RefCell::new(Vec::new()));
+    let clipboard = copied.clone();
+    ui.global::<App>()
+        .on_copy_device_identifiers(move |text| clipboard.borrow_mut().push(text.to_string()));
+    let mut state = identifier_state();
+    crate::apply_common_state(&ui, &state);
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(1120, 740));
+    let click_copy = || {
+        render(&window);
+        click(ui.window(), 80., 150., PointerEventButton::Left);
+    };
+    click_copy();
+    assert_eq!(
+        *copied.borrow(),
+        ["IMEI1: 860000000000001\nSN: 192.0.2.10:5555\n蓝牙 MAC: AA:BB:CC:DD:EE:FF"]
+    );
+    copied.borrow_mut().clear();
+
+    // 设备行先更新选中索引，异步状态和详情随后才到达。
+    click(ui.window(), 40., 63., PointerEventButton::Left);
+    click_copy();
+    state.selected_device_idx = 0;
+    crate::apply_common_state(&ui, &state);
+    click_copy();
+
+    state.selected_device_idx = 1;
+    state.devices[1].status = ikaros_domain::DeviceStatus::Offline;
+    crate::apply_common_state(&ui, &state);
+    click_copy();
+    state.devices[1].status = ikaros_domain::DeviceStatus::Device;
+    state.selected_device_detail.as_mut().unwrap().bluetooth_mac = None;
+    crate::apply_common_state(&ui, &state);
+    click_copy();
+    let detail = state.selected_device_detail.as_mut().unwrap();
+    detail.bluetooth_mac = Some("AA:BB:CC:DD:EE:FF".into());
+    detail.imei = None;
+    crate::apply_common_state(&ui, &state);
+    click_copy();
+    assert!(copied.borrow().is_empty());
+}
+
 #[test]
 fn device_context_menu_copies_the_clicked_serial_without_switching_devices() {
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
