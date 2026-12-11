@@ -50,6 +50,7 @@ pub struct AppStore {
     intent_sender: UnboundedSender<AppIntent>,
     /// 投屏进程的停止信号；设备与 PID 的对应关系由 ViewState 统一维护。
     scrcpy_stop_txs: HashMap<u32, watch::Sender<bool>>,
+    mirroring_monitor: mirroring::MirroringMonitorConfig,
     logcat_stop_tx: Option<watch::Sender<bool>>,
     /// Full history stays in the store and is never copied into UI snapshots.
     logs_ring_buffer: VecDeque<LogEntry>,
@@ -98,6 +99,7 @@ impl AppStore {
             logcat_usecases,
             intent_sender,
             scrcpy_stop_txs: HashMap::new(),
+            mirroring_monitor: mirroring::MirroringMonitorConfig::default(),
             logcat_stop_tx: None,
             logs_ring_buffer: VecDeque::with_capacity(LOG_HISTORY_LIMIT),
             logcat_generation: 0,
@@ -191,8 +193,14 @@ impl AppStore {
             AppIntent::StopMirroring { serial } => {
                 self.stop_mirroring(serial);
             }
-            AppIntent::ScrcpyExited { serial, pid } => {
-                self.scrcpy_exited(serial, pid);
+            AppIntent::ScrcpyReady { serial, pid } => {
+                self.scrcpy_ready(serial, pid);
+            }
+            AppIntent::ScrcpyStartTimedOut { serial, pid } => {
+                self.scrcpy_start_timed_out(serial, pid);
+            }
+            AppIntent::ScrcpyExited { serial, pid, error } => {
+                self.scrcpy_exited(serial, pid, error);
             }
             AppIntent::ScrcpyRecoveryRequested {
                 serial,

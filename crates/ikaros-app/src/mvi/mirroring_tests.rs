@@ -60,6 +60,7 @@ fn session(store: &mut AppStore, serial: &str, pid: u32) -> watch::Receiver<bool
         serial.into(),
         MirroringProcess {
             pid,
+            phase: MirroringPhase::Running,
             using_h264_fallback: false,
         },
     );
@@ -130,6 +131,7 @@ async fn background_and_stale_exit_events_do_not_clear_another_session() {
         .dispatch(AppIntent::ScrcpyExited {
             serial: "first".into(),
             pid: 101,
+            error: None,
         })
         .await;
     assert!(store.state.is_mirroring());
@@ -141,6 +143,7 @@ async fn background_and_stale_exit_events_do_not_clear_another_session() {
             .dispatch(AppIntent::ScrcpyExited {
                 serial: "first".into(),
                 pid,
+                error: None,
             })
             .await;
     }
@@ -151,6 +154,7 @@ async fn background_and_stale_exit_events_do_not_clear_another_session() {
         .dispatch(AppIntent::ScrcpyExited {
             serial: "second".into(),
             pid: 202,
+            error: None,
         })
         .await;
     assert!(!store.state.is_mirroring());
@@ -285,15 +289,19 @@ async fn independent_processes_survive_switching_and_stop_individually() {
     assert_eq!(store.mirroring_pid("second"), Some(second_pid));
     store.dispatch(stop("first")).await;
     let exited = next_exit(&mut intents).await;
-    assert!(matches!(&exited, AppIntent::ScrcpyExited { serial, pid }
-        if serial == "first" && *pid == first_pid));
+    assert!(
+        matches!(&exited, AppIntent::ScrcpyExited { serial, pid, .. }
+        if serial == "first" && *pid == first_pid)
+    );
     store.dispatch(exited).await;
     store.dispatch(AppIntent::SelectDevice(1)).await;
     assert!(store.state.is_mirroring());
     store.dispatch(stop("second")).await;
     let exited = next_exit(&mut intents).await;
-    assert!(matches!(&exited, AppIntent::ScrcpyExited { serial, pid }
-        if serial == "second" && *pid == second_pid));
+    assert!(
+        matches!(&exited, AppIntent::ScrcpyExited { serial, pid, .. }
+        if serial == "second" && *pid == second_pid)
+    );
     store.dispatch(exited).await;
     assert!(store.state.mirroring_processes.is_empty());
     assert!(store.scrcpy_stop_txs.is_empty());
@@ -414,4 +422,260 @@ async fn queued_recovery_cannot_reopen_a_device_after_manual_stop() {
     assert!(*running.borrow());
     assert!(!store.state.is_mirroring());
     assert!(store.state.status_message.contains("已停止"));
+}
+
+#[cfg(unix)]
+async fn next_ready(intents: &mut UnboundedReceiver<AppIntent>) -> AppIntent {
+    tokio::time::timeout(Duration::from_secs(3), async {
+        loop {
+            let intent = intents.recv().await.unwrap();
+            if matches!(intent, AppIntent::ScrcpyReady { .. }) {
+                return intent;
+            }
+        }
+    })
+    .await
+    .unwrap()
+}
+
+#[cfg(unix)]
+async fn next_timeout(intents: &mut UnboundedReceiver<AppIntent>) -> AppIntent {
+    tokio::time::timeout(Duration::from_secs(3), async {
+        loop {
+            let intent = intents.recv().await.unwrap();
+            if matches!(intent, AppIntent::ScrcpyStartTimedOut { .. }) {
+                return intent;
+            }
+        }
+    })
+    .await
+    .unwrap()
+}
+
+#[cfg(unix)]
+fn configure_probe(
+    store: &mut AppStore,
+    startup_timeout: Duration,
+    poll_interval: Duration,
+) -> Arc<AtomicBool> {
+    let visible = Arc::new(AtomicBool::new(false));
+    let probe_flag = visible.clone();
+    store.set_mirroring_monitor(MirroringMonitorConfig {
+        startup_timeout,
+        poll_interval,
+        window_detection_enabled: true,
+        window_probe: Arc::new(move |_| probe_flag.load(Ordering::Relaxed)),
+    });
+    visible
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn startup_transitions_from_starting_to_running_when_window_appears() {
+    let (mut store, mut intents, directory) = store();
+    let visible = configure_probe(
+        &mut store,
+        Duration::from_secs(5),
+        Duration::from_millis(20),
+    );
+    let executable = fake_scrcpy(directory.path());
+
+    store.dispatch(start("first", options(&executable))).await;
+    let pid = store.mirroring_pid("first").unwrap();
+    assert!(store.state.is_mirroring());
+    assert_eq!(
+        store.state.mirroring_phase(),
+        Some(MirroringPhase::Starting)
+    );
+    assert_eq!(store.state.mirroring_phase_code(), 1);
+    assert!(store.state.status_message.contains("等待窗口打开"));
+
+    // 忽略不匹配 PID 的过期就绪事件
+    store
+        .dispatch(AppIntent::ScrcpyReady {
+            serial: "first".into(),
+            pid: pid + 9999,
+        })
+        .await;
+    assert_eq!(
+        store.state.mirroring_phase(),
+        Some(MirroringPhase::Starting)
+    );
+
+    visible.store(true, Ordering::Relaxed);
+    let ready = next_ready(&mut intents).await;
+    store.dispatch(ready).await;
+    assert_eq!(store.state.mirroring_phase(), Some(MirroringPhase::Running));
+    assert_eq!(store.state.mirroring_phase_code(), 3);
+    assert!(store.state.status_message.contains("投屏窗口已打开"));
+
+    store.dispatch(stop("first")).await;
+    let exited = next_exit(&mut intents).await;
+    store.dispatch(exited).await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn startup_warns_on_timeout_and_recovers_when_window_opens_later() {
+    let (mut store, mut intents, directory) = store();
+    let visible = configure_probe(
+        &mut store,
+        Duration::from_millis(80),
+        Duration::from_millis(20),
+    );
+    let executable = fake_scrcpy(directory.path());
+
+    store.dispatch(start("first", options(&executable))).await;
+    assert_eq!(
+        store.state.mirroring_phase(),
+        Some(MirroringPhase::Starting)
+    );
+
+    let timed_out = next_timeout(&mut intents).await;
+    store.dispatch(timed_out).await;
+    assert_eq!(
+        store.state.mirroring_phase(),
+        Some(MirroringPhase::StartTimedOut)
+    );
+    assert_eq!(store.state.mirroring_phase_code(), 2);
+    assert!(store.state.status_message.contains("长时间未出现"));
+
+    visible.store(true, Ordering::Relaxed);
+    let ready = next_ready(&mut intents).await;
+    store.dispatch(ready).await;
+    assert_eq!(store.state.mirroring_phase(), Some(MirroringPhase::Running));
+    assert_eq!(store.state.mirroring_phase_code(), 3);
+
+    store.dispatch(stop("first")).await;
+    let exited = next_exit(&mut intents).await;
+    store.dispatch(exited).await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn headless_options_enter_running_without_window_timeout() {
+    let (mut store, mut intents, directory) = store();
+    let _visible = configure_probe(
+        &mut store,
+        Duration::from_millis(80),
+        Duration::from_millis(20),
+    );
+    let executable = fake_scrcpy(directory.path());
+    let mut headless = options(&executable);
+    headless.extra_args = vec!["--no-window".into()];
+
+    store.dispatch(start("first", headless)).await;
+    assert_eq!(store.state.mirroring_phase(), Some(MirroringPhase::Running));
+    assert_eq!(store.state.mirroring_phase_code(), 3);
+
+    tokio::time::sleep(Duration::from_millis(160)).await;
+    while let Ok(intent) = intents.try_recv() {
+        assert!(
+            !matches!(intent, AppIntent::ScrcpyStartTimedOut { .. }),
+            "unexpected timeout for headless scrcpy: {intent:?}"
+        );
+    }
+
+    store.dispatch(stop("first")).await;
+    let exited = next_exit(&mut intents).await;
+    store.dispatch(exited).await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn non_zero_exit_surfaces_stderr_error_and_clears_on_restart() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (mut store, mut intents, directory) = store();
+    let failing = directory.path().join("failing-scrcpy");
+    std::fs::write(
+        &failing,
+        "#!/bin/sh\necho 'ERROR: Could not find ADB device' >&2\nexit 1\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&failing, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    store.dispatch(start("first", options(&failing))).await;
+    let exited = next_exit(&mut intents).await;
+    assert!(matches!(
+        &exited,
+        AppIntent::ScrcpyExited {
+            error: Some(message),
+            ..
+        } if message == "ERROR: Could not find ADB device"
+    ));
+    store.dispatch(exited).await;
+    assert!(!store.state.is_mirroring());
+    assert_eq!(store.state.mirroring_phase_code(), 0);
+    assert_eq!(
+        store.state.current_mirroring_error(),
+        "ERROR: Could not find ADB device"
+    );
+    assert!(store
+        .state
+        .status_message
+        .contains("ERROR: Could not find ADB device"));
+
+    let running = fake_scrcpy(directory.path());
+    store.dispatch(start("first", options(&running))).await;
+    assert!(store.state.is_mirroring());
+    assert!(store.state.current_mirroring_error().is_empty());
+
+    store.dispatch(stop("first")).await;
+    let exited = next_exit(&mut intents).await;
+    store.dispatch(exited).await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn stopping_scrcpy_terminates_spawned_child_processes() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (mut store, mut intents, directory) = store();
+    let _visible = configure_probe(
+        &mut store,
+        Duration::from_secs(5),
+        Duration::from_millis(20),
+    );
+    let pid_file = directory.path().join("grandchild.pid");
+    let wrapper = directory.path().join("spawning-scrcpy");
+    std::fs::write(
+        &wrapper,
+        format!(
+            "#!/bin/sh\n/bin/sleep 30 &\nchild_pid=$!\necho \"$child_pid\" > '{}'\nwait \"$child_pid\"\n",
+            pid_file.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    store.dispatch(start("first", options(&wrapper))).await;
+    let grandchild_pid: u32 = tokio::time::timeout(Duration::from_secs(3), async {
+        loop {
+            if let Ok(raw) = std::fs::read_to_string(&pid_file) {
+                if let Ok(parsed) = raw.trim().parse::<u32>() {
+                    return parsed;
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap();
+
+    assert!(std::process::Command::new("/bin/kill")
+        .args(["-0", &grandchild_pid.to_string()])
+        .status()
+        .unwrap()
+        .success());
+
+    store.dispatch(stop("first")).await;
+    let exited = next_exit(&mut intents).await;
+    store.dispatch(exited).await;
+
+    assert!(!std::process::Command::new("/bin/kill")
+        .args(["-0", &grandchild_pid.to_string()])
+        .status()
+        .unwrap()
+        .success());
 }

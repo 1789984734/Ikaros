@@ -31,6 +31,7 @@ mod mvi;
 mod performance_ui;
 mod scrcpy;
 mod scrcpy_parameters;
+mod scrcpy_process;
 mod scrcpy_recovery;
 mod scrcpy_tags;
 mod scrcpy_ui;
@@ -486,6 +487,10 @@ fn apply_common_state(ui: &AppWindow, state: &AppViewState) {
     ui.global::<App>().set_is_shell_busy(state.is_shell_busy);
     ui.global::<App>().set_active_tab(state.active_tab);
     ui.global::<App>().set_is_mirroring(state.is_mirroring());
+    ui.global::<App>()
+        .set_mirroring_phase(state.mirroring_phase_code());
+    ui.global::<App>()
+        .set_mirroring_error(state.current_mirroring_error().into());
     ui.global::<App>()
         .set_scrcpy_using_fallback(state.is_using_h264_fallback());
 

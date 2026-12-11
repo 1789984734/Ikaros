@@ -10,7 +10,11 @@ export component ScrcpyTab inherits VerticalLayout {
         spacing: 10px;
 
         Button {
-            text: App.is_mirroring ? "⏹️ 停止当前设备投屏" : "▶️ 一键启动投屏";
+            text: App.mirroring_phase == 1 || App.mirroring_phase == 2
+                ? "⏹️ 停止投屏启动"
+                : App.is_mirroring
+                    ? "⏹️ 停止当前设备投屏"
+                    : "▶️ 一键启动投屏";
             clicked => {
                 if (App.is_mirroring) {
                     App.stop_mirroring();
@@ -21,13 +25,31 @@ export component ScrcpyTab inherits VerticalLayout {
         }
 
         Text {
-            text: App.scrcpy_using_fallback ? "🟢 当前设备已自动切换到 H.264" : App.is_mirroring ? "🟢 当前设备正在投屏，切换设备可保留此窗口" : "⚪ 当前设备未在投屏";
+            min-width: 0px;
+            preferred-width: 0px;
+            horizontal-stretch: 1;
+            wrap: word-wrap;
+            text: App.mirroring_phase == 1
+                ? (App.scrcpy_using_fallback ? "🟡 正在切换到 H.264 并等待投屏窗口打开..." : "🟡 正在启动投屏，等待设备响应与窗口打开...")
+                : App.mirroring_phase == 2
+                    ? "🟠 投屏窗口长时间未出现，可能卡在 ADB 连接或推包阶段，请检查设备 USB/ADB 连接或点击停止重试"
+                    : App.is_mirroring
+                        ? (App.scrcpy_using_fallback ? "🟢 当前设备已自动切换到 H.264" : "🟢 当前设备正在投屏，切换设备可保留此窗口")
+                        : App.mirroring_error != ""
+                            ? "🔴 投屏异常退出：" + App.mirroring_error
+                            : "⚪ 当前设备未在投屏";
             vertical-alignment: center;
             font-size: 13px;
-            color: App.is_mirroring ? #7ee787 : #8b92b0;
+            color: App.mirroring_phase == 1
+                ? #f2cc60
+                : App.mirroring_phase == 2
+                    ? #ffa657
+                    : App.is_mirroring
+                        ? #7ee787
+                        : App.mirroring_error != ""
+                            ? #ff7b72
+                            : #8b92b0;
         }
-
-        Rectangle { }
     }
 
     HorizontalLayout {

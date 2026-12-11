@@ -59,10 +59,21 @@ pub enum AppIntent {
     StopMirroring {
         serial: String,
     },
+    /// 投屏窗口已就绪
+    ScrcpyReady {
+        serial: String,
+        pid: u32,
+    },
+    /// 投屏启动超时仍未检测到窗口
+    ScrcpyStartTimedOut {
+        serial: String,
+        pid: u32,
+    },
     /// 指定设备的 scrcpy 进程退出，忽略已被替换会话的通知。
     ScrcpyExited {
         serial: String,
         pid: u32,
+        error: Option<String>,
     },
     ScrcpyRecoveryRequested {
         serial: String,
