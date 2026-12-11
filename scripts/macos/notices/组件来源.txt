@@ -1,0 +1,33 @@
+Ikaros macOS 包内工具与第三方声明
+
+scrcpy 客户端及 Android 服务端 5.0.1
+版权与 Apache License 2.0 见 scrcpy-LICENSE.txt。
+官方发行页 https://github.com/Genymobile/scrcpy/releases/tag/v5.0.1
+对应源码 https://github.com/Genymobile/scrcpy/tree/v5.0.1
+macOS 客户端构建脚本 https://github.com/Genymobile/scrcpy/blob/v5.0.1/release/build_macos.sh
+依赖版本、源码下载、构建参数与校验和 https://github.com/Genymobile/scrcpy/tree/v5.0.1/app/deps
+
+Android Debug Bridge (adb)
+来源为 scrcpy 官方 macOS 包采用的 Google Android SDK Platform-Tools 37.0.1。原始发行包附带的版权和许可声明见 Android-Platform-Tools-NOTICE.txt。
+https://dl.google.com/android/repository/platform-tools_r37.0.1-darwin.zip
+https://android.googlesource.com/platform/packages/modules/adb/
+
+SDL 3.4.18
+授权见 SDL-LICENSE.txt。
+https://github.com/libsdl-org/SDL/tree/release-3.4.18
+
+FFmpeg 9.0.2
+本包的 scrcpy 客户端使用 FFmpeg 音视频库。许可说明见 FFmpeg-LICENSE.txt 与 FFmpeg-COPYING-LGPLv2.1.txt。
+https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
+
+dav1d 1.5.4
+版权与授权见 dav1d-COPYING.txt。
+https://downloads.videolan.org/pub/videolan/dav1d/1.5.4/dav1d-1.5.4.tar.xz
+
+libusb 1.0.30
+本包的 scrcpy 客户端使用 libusb。许可见 libusb-COPYING.txt。
+https://github.com/libusb/libusb/tree/v1.0.30
+
+zlib
+授权见 zlib-LICENSE.txt。
+https://github.com/madler/zlib
