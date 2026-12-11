@@ -2,6 +2,78 @@ import { Button, ComboBox, LineEdit } from "std-widgets.slint";
 import { App } from "app_state.slint";
 import { CopyText, InfoCard } from "widgets.slint";
 
+component WirelessHistoryItem inherits Rectangle {
+    in property <string> address;
+
+    height: 24px;
+    horizontal-stretch: 0;
+    border-radius: 10px;
+    background: #232737;
+    border-width: 1px;
+    border-color: #31374d;
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 2px;
+        spacing: 4px;
+
+        Rectangle {
+            preferred-width: address-label.preferred-width;
+            accessible-role: button;
+            accessible-label: "回填地址 " + root.address;
+            accessible-action-default => { App.wireless_address = root.address; }
+
+            address-label := Text {
+                text: root.address;
+                font-size: 11px;
+                color: #9aa3c0;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { App.wireless_address = root.address; }
+            }
+        }
+
+        remove-button := FocusScope {
+            width: 24px;
+            height: 24px;
+            accessible-role: button;
+            accessible-label: "删除最近连接 " + root.address;
+            accessible-action-default => { remove-touch.clicked(); }
+            key-released(event) => {
+                if event.text == Key.Space || event.text == Key.Return {
+                    remove-touch.clicked();
+                    return accept;
+                }
+                return reject;
+            }
+
+            Rectangle {
+                border-radius: 10px;
+                background: remove-touch.has-hover || remove-button.has-focus ? #593342 : transparent;
+
+                Image {
+                    width: 12px;
+                    height: 12px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    source: @image-url("icons/close.svg");
+                    colorize: remove-touch.has-hover || remove-button.has-focus ? #ff9292 : #a0a5b8;
+                    accessible-role: none;
+                }
+            }
+
+            remove-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { App.remove_wireless_history(root.address); }
+            }
+        }
+    }
+}
+
 export component OverviewTab inherits VerticalLayout {
     spacing: 16px;
 
@@ -213,31 +285,26 @@ export component OverviewTab inherits VerticalLayout {
             vertical-alignment: center;
         }
 
-        for address in App.wireless_history: Rectangle {
-            border-radius: 10px;
-            background: #232737;
-            border-width: 1px;
-            border-color: #31374d;
-            height: 24px;
+        Flickable {
+            private property <length> scroll-end: min(0px, self.width - self.content-width);
+
             min-width: 0px;
-            horizontal-stretch: 0;
+            preferred-width: 0px;
+            horizontal-stretch: 1;
+            height: 24px;
+            mouse-drag-pan-enabled: true;
+            content-width: history-row.preferred-width;
+            content-height: self.height;
+            changed scroll-end => { self.content-x = max(self.scroll-end, self.content-x); }
 
-            HorizontalLayout {
-                padding-left: 10px;
-                padding-right: 10px;
-                alignment: center;
+            history-row := HorizontalLayout {
+                width: self.preferred-width;
+                height: parent.height;
+                spacing: 6px;
 
-                Text {
-                    text: address;
-                    font-size: 11px;
-                    color: #9aa3c0;
-                    vertical-alignment: center;
-                    overflow: elide;
+                for entry in App.wireless_history: WirelessHistoryItem {
+                    address: entry;
                 }
-            }
-
-            TouchArea {
-                clicked => { App.wireless_address = address; }
             }
         }
     }

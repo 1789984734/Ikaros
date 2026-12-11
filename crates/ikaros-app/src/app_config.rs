@@ -4,6 +4,7 @@ use crate::scrcpy::ScrcpyPreferences;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -65,14 +66,15 @@ pub fn load() -> AppConfig {
 /// 从指定路径读取配置；文件缺失或损坏时返回默认值
 pub(crate) fn load_from(path: &Path) -> AppConfig {
     let _guard = CONFIG_IO.lock().unwrap_or_else(|error| error.into_inner());
-    read_config(path)
+    read_config(path).unwrap_or_default()
 }
 
-fn read_config(path: &Path) -> AppConfig {
-    fs::read_to_string(path)
-        .ok()
-        .and_then(|raw| serde_json::from_str(&raw).ok())
-        .unwrap_or_default()
+fn read_config(path: &Path) -> io::Result<AppConfig> {
+    match fs::read_to_string(path) {
+        Ok(raw) => Ok(serde_json::from_str(&raw)?),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(AppConfig::default()),
+        Err(error) => Err(error),
+    }
 }
 
 /// 读取并更新同一份配置，防止并行的偏好与历史记录写入覆盖彼此。
@@ -88,27 +90,47 @@ pub fn update(change: impl FnOnce(&mut AppConfig)) -> AppConfig {
 
 pub(crate) fn update_at(path: &Path, change: impl FnOnce(&mut AppConfig)) -> AppConfig {
     let _guard = CONFIG_IO.lock().unwrap_or_else(|error| error.into_inner());
-    let before = read_config(path);
-    let mut config = before.clone();
-    change(&mut config);
-    if config != before {
-        write_config(path, &config);
+    let mut config = read_config(path).unwrap_or_default();
+    if let Err(error) = update_config(path, &mut config, change) {
+        tracing::warn!("保存应用配置失败: {error}");
     }
     config
 }
 
-fn write_config(path: &Path, config: &AppConfig) {
-    if let Some(parent) = path.parent() {
-        let _ = fs::create_dir_all(parent);
+pub(crate) fn try_update_at(
+    path: &Path,
+    change: impl FnOnce(&mut AppConfig),
+) -> io::Result<AppConfig> {
+    let _guard = CONFIG_IO.lock().unwrap_or_else(|error| error.into_inner());
+    let mut config = read_config(path)?;
+    update_config(path, &mut config, change)?;
+    Ok(config)
+}
+
+fn update_config(
+    path: &Path,
+    config: &mut AppConfig,
+    change: impl FnOnce(&mut AppConfig),
+) -> io::Result<()> {
+    let before = config.clone();
+    change(config);
+    if *config != before {
+        write_config(path, config)?;
     }
-    match serde_json::to_string_pretty(config) {
-        Ok(json) => {
-            if let Err(error) = fs::write(path, json) {
-                tracing::warn!("保存应用配置失败: {error}");
-            }
-        }
-        Err(error) => tracing::warn!("序列化应用配置失败: {error}"),
-    }
+    Ok(())
+}
+
+fn write_config(path: &Path, config: &AppConfig) -> io::Result<()> {
+    let directory = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    fs::create_dir_all(directory)?;
+    let mut file = tempfile::NamedTempFile::new_in(directory)?;
+    file.write_all(&serde_json::to_vec_pretty(config)?)?;
+    file.as_file().sync_all()?;
+    file.persist(path)?;
+    Ok(())
 }
 
 #[cfg(test)]

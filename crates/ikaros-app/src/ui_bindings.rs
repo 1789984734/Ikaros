@@ -1,6 +1,6 @@
 use crate::{mvi::AppIntent, scrcpy_ui, App, AppWindow};
 use ikaros_domain::{AppFilterType, LogLevel};
-use slint::{ComponentHandle, ModelRc, SharedString};
+use slint::{ComponentHandle, SharedString};
 use std::path::{Path, PathBuf};
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -8,16 +8,6 @@ use tokio::sync::mpsc::UnboundedSender;
 pub fn bind_all(app: &AppWindow, tx: UnboundedSender<AppIntent>) {
     let app_weak = app.as_weak();
     persist_scrcpy_path(app);
-    // 启动时载入无线连接历史
-    let startup_history: Vec<SharedString> = crate::app_config::load()
-        .wireless_history
-        .into_iter()
-        .map(Into::into)
-        .collect();
-    app.global::<App>()
-        .set_wireless_history(ModelRc::from(std::rc::Rc::new(slint::VecModel::from(
-            startup_history,
-        ))));
     // 终端命令历史（仅保存在本会话内存中）
     let shell_history: std::rc::Rc<std::cell::RefCell<Vec<SharedString>>> = Default::default();
     let shell_cursor: std::rc::Rc<std::cell::Cell<usize>> = Default::default();
@@ -279,17 +269,8 @@ pub fn bind_all(app: &AppWindow, tx: UnboundedSender<AppIntent>) {
     // 无线调试
     {
         let tx = tx.clone();
-        let ui_handle = app_weak.clone();
         app.global::<App>().on_wireless_connect(move |address| {
-            let address = address.to_string();
-            let history = remember_wireless_address(&address);
-            if let Some(ui) = ui_handle.upgrade() {
-                ui.global::<App>()
-                    .set_wireless_history(ModelRc::from(std::rc::Rc::new(slint::VecModel::from(
-                        history,
-                    ))));
-            }
-            let _ = tx.send(AppIntent::WirelessConnect(address));
+            let _ = tx.send(AppIntent::WirelessConnect(address.to_string()));
         });
     }
     {
@@ -297,6 +278,13 @@ pub fn bind_all(app: &AppWindow, tx: UnboundedSender<AppIntent>) {
         app.global::<App>().on_wireless_disconnect(move |address| {
             let _ = tx.send(AppIntent::WirelessDisconnect(address.to_string()));
         });
+    }
+    {
+        let tx = tx.clone();
+        app.global::<App>()
+            .on_remove_wireless_history(move |address| {
+                let _ = tx.send(AppIntent::RemoveWirelessHistory(address.to_string()));
+            });
     }
     {
         let tx = tx.clone();
@@ -475,28 +463,6 @@ fn apply_scrcpy_path(config: &mut crate::app_config::AppConfig, path: &str) -> b
 /// 解析概览页展示的 Wi-Fi IP 文本，占位文本（如 "-"、"无法获取"）返回 None
 fn parse_wifi_ip(text: &str) -> Option<std::net::Ipv4Addr> {
     text.trim().parse::<std::net::Ipv4Addr>().ok()
-}
-
-/// 无线地址连接后写入本地历史（去重、最新在前、上限 8 条）
-fn remember_wireless_address(address: &str) -> Vec<SharedString> {
-    let address = address.trim();
-    if address.is_empty() {
-        return crate::app_config::load()
-            .wireless_history
-            .into_iter()
-            .map(Into::into)
-            .collect();
-    }
-    let config = crate::app_config::update(|config| {
-        config.wireless_history.retain(|item| item != address);
-        config.wireless_history.insert(0, address.to_string());
-        config.wireless_history.truncate(8);
-    });
-    config
-        .wireless_history
-        .into_iter()
-        .map(Into::into)
-        .collect()
 }
 
 #[cfg(test)]
