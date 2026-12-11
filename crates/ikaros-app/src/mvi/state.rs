@@ -30,6 +30,8 @@ pub struct AppViewState {
     pub selected_device_idx: usize,
     /// 当前选中设备的详细软硬件信息
     pub selected_device_detail: Option<DeviceDetail>,
+    /// 最近使用的无线连接地址，最新在前。
+    pub wireless_history: Vec<String>,
     /// 当前激活的面板标签 (0: 概览, 1: 投屏, 2: 文件, 3: 应用, 4: 日志, 5: 终端, 6: 性能)
     pub active_tab: i32,
     /// 后台是否正在繁忙处理任务
@@ -96,6 +98,7 @@ impl Default for AppViewState {
             devices: Vec::new(),
             selected_device_idx: 0,
             selected_device_detail: None,
+            wireless_history: Vec::new(),
             active_tab: 0,
             is_busy: false,
             status_message: "就绪".to_string(),

@@ -489,6 +489,17 @@ fn apply_common_state(ui: &AppWindow, state: &AppViewState) {
     ui.global::<App>()
         .set_scrcpy_using_fallback(state.is_using_h264_fallback());
 
+    let app = ui.global::<App>();
+    if !app
+        .get_wireless_history()
+        .iter()
+        .eq(&state.wireless_history)
+    {
+        let history: Vec<slint::SharedString> =
+            state.wireless_history.iter().map(Into::into).collect();
+        app.set_wireless_history(ModelRc::from(std::rc::Rc::new(VecModel::from(history))));
+    }
+
     // 2. 更新设备硬件详情（概览与无线页共享）
     apply_device_hardware_to_ui(ui, state);
 }

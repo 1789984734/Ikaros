@@ -121,12 +121,15 @@ impl AppStore {
         }
     }
 
-    /// 绑定本地配置文件路径并加载最近筛选历史
+    /// 绑定本地配置文件路径并恢复历史记录
     pub fn with_config_path(mut self, path: Option<PathBuf>) -> Self {
         if let Some(ref path) = path {
-            let mut history = crate::app_config::load_from(path).log_filter_history;
-            history.truncate(logcat_store::LOG_FILTER_HISTORY_LIMIT);
-            self.state.log_filter_history = history;
+            let mut config = crate::app_config::load_from(path);
+            config
+                .log_filter_history
+                .truncate(logcat_store::LOG_FILTER_HISTORY_LIMIT);
+            self.state.log_filter_history = config.log_filter_history;
+            self.state.wireless_history = config.wireless_history;
         }
         self.config_path = path;
         self
@@ -160,6 +163,7 @@ impl AppStore {
             AppIntent::SwitchTab(tab) => self.on_switch_tab(tab),
             AppIntent::WirelessConnect(address) => self.on_wireless_connect(address),
             AppIntent::WirelessDisconnect(address) => self.on_wireless_disconnect(address),
+            AppIntent::RemoveWirelessHistory(address) => self.on_remove_wireless_history(address),
             AppIntent::EnableWirelessMode => self.on_enable_wireless_mode(),
             AppIntent::CaptureScreenshot => self.on_capture_screenshot(),
             AppIntent::CaptureScreenRecording { seconds } => {
@@ -617,7 +621,7 @@ mod tests {
         }
     }
 
-    fn persistent_log_store(
+    fn persistent_store(
         config_path: PathBuf,
     ) -> (AppStore, tokio::sync::mpsc::UnboundedReceiver<AppIntent>) {
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
@@ -635,6 +639,53 @@ mod tests {
         (store, rx)
     }
 
+    #[tokio::test]
+    async fn removing_a_wireless_address_persists_only_that_removal() {
+        let dir = tempfile::tempdir().unwrap();
+        let config_path = dir.path().join("config.json");
+        let mut expected = crate::app_config::update_at(&config_path, |config| {
+            config.wireless_history = ["192.0.2.10:5555", "[2001:db8::12]:5555", "192.0.2.3:43721"]
+                .map(str::to_owned)
+                .to_vec();
+            config.log_filter_history = vec!["tag:Network".into()];
+        });
+        let (mut store, _) = persistent_store(config_path.clone());
+        assert_eq!(store.state.wireless_history, expected.wireless_history);
+
+        let removed = expected.wireless_history.remove(1);
+        store
+            .dispatch(AppIntent::RemoveWirelessHistory(removed))
+            .await;
+        assert_eq!(store.state.wireless_history, expected.wireless_history);
+        drop(store);
+
+        let (restarted, _) = persistent_store(config_path.clone());
+        assert_eq!(restarted.state.wireless_history, expected.wireless_history);
+        assert_eq!(crate::app_config::load_from(&config_path), expected);
+    }
+
+    #[tokio::test]
+    async fn wireless_history_removal_keeps_the_record_if_config_cannot_be_updated() {
+        let dir = tempfile::tempdir().unwrap();
+        let config_path = dir.path().join("config.json");
+        let address = "192.0.2.10:5555";
+        crate::app_config::update_at(&config_path, |config| {
+            config.wireless_history = vec![address.into()];
+        });
+        let (mut store, _) = persistent_store(config_path.clone());
+        std::fs::write(&config_path, "unreadable config contents").unwrap();
+
+        store
+            .dispatch(AppIntent::RemoveWirelessHistory(address.into()))
+            .await;
+
+        assert_eq!(store.state.wireless_history, [address]);
+        assert!(store
+            .state
+            .status_message
+            .starts_with("删除最近连接记录失败"));
+    }
+
     async fn drain_history_commits(
         store: &mut AppStore,
         rx: &mut tokio::sync::mpsc::UnboundedReceiver<AppIntent>,
@@ -650,7 +701,7 @@ mod tests {
     async fn log_filter_history_debounces_and_persists_across_restarts() {
         let dir = tempfile::tempdir().unwrap();
         let config_path = dir.path().join("config.json");
-        let (mut store, mut rx) = persistent_log_store(config_path.clone());
+        let (mut store, mut rx) = persistent_store(config_path.clone());
 
         // 连续输入过程中仅最后一次有效词在 1.5s 后落盘，半截输入与不完整前缀不写入
         for partial in ["p", "pa", "package:", "package:com.example"] {
@@ -682,7 +733,7 @@ mod tests {
         assert_eq!(store.state.log_filter_history, vec!["package:com.example"]);
 
         // 模拟重启：新 Store 应恢复历史且默认不自动回填筛选框
-        let (restarted, _) = persistent_log_store(config_path);
+        let (restarted, _) = persistent_store(config_path);
         assert!(restarted.state.log_search_query.is_empty());
         assert_eq!(
             restarted.state.log_filter_history,
@@ -694,7 +745,7 @@ mod tests {
     async fn log_filter_history_supports_immediate_commit_context_add_select_remove_and_cap() {
         let dir = tempfile::tempdir().unwrap();
         let config_path = dir.path().join("config.json");
-        let (mut store, _) = persistent_log_store(config_path.clone());
+        let (mut store, _) = persistent_store(config_path.clone());
 
         // 超出上限 10 条时自动淘汰最旧项并去重
         for i in 1..=12 {
@@ -767,7 +818,7 @@ mod tests {
         // 清空全部历史并验证重启后仍为空
         store.dispatch(AppIntent::ClearLogFilterHistory).await;
         assert!(store.state.log_filter_history.is_empty());
-        let (restarted, _) = persistent_log_store(config_path);
+        let (restarted, _) = persistent_store(config_path);
         assert!(restarted.state.log_filter_history.is_empty());
     }
 }

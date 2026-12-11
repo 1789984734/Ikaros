@@ -159,6 +159,13 @@ impl AppStore {
             self.state.status_message = "请输入无线调试地址 (ip:port)".into();
             return;
         }
+        if let Err(error) = self.update_wireless_history(|history| {
+            history.retain(|item| item != &address);
+            history.insert(0, address.clone());
+            history.truncate(8);
+        }) {
+            tracing::warn!("保存无线连接历史失败: {error}");
+        }
         if !address.contains(':') {
             self.state.status_message = format!("地址需包含端口，例如 {}:5555", address);
             return;
@@ -199,6 +206,29 @@ impl AppStore {
             });
             let _ = tx.send(AppIntent::RefreshDevices);
         });
+    }
+
+    pub(super) fn on_remove_wireless_history(&mut self, address: String) {
+        if let Err(error) = self.update_wireless_history(|history| {
+            history.retain(|item| item != &address);
+        }) {
+            self.state.status_message = format!("删除最近连接记录失败: {error}");
+        }
+    }
+
+    fn update_wireless_history(
+        &mut self,
+        change: impl FnOnce(&mut Vec<String>),
+    ) -> std::io::Result<()> {
+        if let Some(path) = &self.config_path {
+            let config = crate::app_config::try_update_at(path, |config| {
+                change(&mut config.wireless_history);
+            })?;
+            self.state.wireless_history = config.wireless_history;
+        } else {
+            change(&mut self.state.wireless_history);
+        }
+        Ok(())
     }
 
     pub(super) fn on_enable_wireless_mode(&mut self) {

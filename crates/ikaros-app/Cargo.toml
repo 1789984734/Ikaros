@@ -24,6 +24,7 @@ slint = { workspace = true, features = [
 serde_json = { workspace = true }
 serde = { workspace = true }
 chrono = { workspace = true }
+tempfile = "3"
 arboard = "3.7"
 shlex = "2"
 rfd = "0.17"
@@ -51,4 +52,3 @@ slint-build = { workspace = true }
 [dev-dependencies]
 async-trait = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }
-tempfile = "3"
