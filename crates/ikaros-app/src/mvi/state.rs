@@ -15,9 +15,27 @@ pub struct PerformanceState {
     pub has_error: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MirroringPhase {
+    Starting,
+    StartTimedOut,
+    Running,
+}
+
+impl MirroringPhase {
+    pub fn ui_code(self) -> i32 {
+        match self {
+            Self::Starting => 1,
+            Self::StartTimedOut => 2,
+            Self::Running => 3,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct MirroringProcess {
     pub pid: u32,
+    pub phase: MirroringPhase,
     pub using_h264_fallback: bool,
 }
 
@@ -45,6 +63,8 @@ pub struct AppViewState {
 
     /// 各设备正在运行的投屏进程，按设备序列号索引。
     pub mirroring_processes: HashMap<String, MirroringProcess>,
+    /// 各设备最近一次投屏异常退出的错误详情，按设备序列号索引。
+    pub mirroring_errors: HashMap<String, String>,
 
     /// 当前文件管理浏览路径 (默认 /sdcard)
     pub current_dir: String,
@@ -105,6 +125,7 @@ impl Default for AppViewState {
             shell_output: String::new(),
             is_shell_busy: false,
             mirroring_processes: HashMap::new(),
+            mirroring_errors: HashMap::new(),
             current_dir: "/sdcard".to_string(),
             file_list: Vec::new(),
             file_path_completion_query: String::new(),
@@ -142,6 +163,24 @@ impl AppViewState {
     pub fn is_using_h264_fallback(&self) -> bool {
         self.current_mirroring_process()
             .is_some_and(|process| process.using_h264_fallback)
+    }
+
+    pub fn mirroring_phase(&self) -> Option<MirroringPhase> {
+        self.current_mirroring_process()
+            .map(|process| process.phase)
+    }
+
+    pub fn mirroring_phase_code(&self) -> i32 {
+        self.mirroring_phase().map_or(0, MirroringPhase::ui_code)
+    }
+
+    pub fn current_mirroring_error(&self) -> &str {
+        if self.is_mirroring() {
+            return "";
+        }
+        self.current_device()
+            .and_then(|device| self.mirroring_errors.get(&device.serial))
+            .map_or("", String::as_str)
     }
 
     fn current_mirroring_process(&self) -> Option<&MirroringProcess> {

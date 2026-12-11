@@ -80,6 +80,29 @@ pub struct ScrcpyLaunchOptions {
 }
 
 impl ScrcpyLaunchOptions {
+    /// 判断当前启动参数是否预期会打开可见的 scrcpy 窗口
+    pub fn expects_window(&self) -> bool {
+        for option in extra_options(&self.extra_args) {
+            if option.name == "--" {
+                break;
+            }
+            if matches!(
+                option.name,
+                "--no-window" | "--no-video-playback" | "--no-playback" | "--no-video"
+            ) {
+                return false;
+            }
+            if option
+                .raw
+                .first()
+                .is_some_and(|raw| has_no_playback_short_flag(raw))
+            {
+                return false;
+            }
+        }
+        true
+    }
+
     pub fn uses_h265_video(&self) -> bool {
         let mut codec = self.video_codec.as_deref();
         for option in extra_options(&self.extra_args) {
@@ -179,6 +202,24 @@ fn argument_parts(argument: &str) -> (&str, Option<&str>, bool) {
     (argument, None, false)
 }
 
+fn has_no_playback_short_flag(argument: &str) -> bool {
+    let Some(flags) = argument.strip_prefix('-') else {
+        return false;
+    };
+    if flags.starts_with('-') {
+        return false;
+    }
+    for flag in flags.chars() {
+        if flag == 'N' {
+            return true;
+        }
+        if "bmprsV".contains(flag) {
+            break;
+        }
+    }
+    false
+}
+
 fn short_option_with_value(argument: &str) -> Option<(char, &str)> {
     let flags = argument.strip_prefix('-')?;
     if flags.starts_with('-') {
@@ -268,6 +309,8 @@ pub async fn launch_scrcpy(
 
     let mut cmd = tokio::process::Command::new(&bin);
     cmd.args(build_scrcpy_args(serial, options));
+    #[cfg(unix)]
+    cmd.process_group(0);
     if let Some(dir) = bin.parent().map(Path::to_path_buf) {
         let bundled_adb = if dir.join("adb.exe").is_file() {
             Some(dir.join("adb.exe"))
@@ -280,7 +323,7 @@ pub async fn launch_scrcpy(
             cmd.env("ADB", &adb);
         }
     }
-    cmd.stdout(Stdio::null()).stderr(Stdio::piped());
+    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     cmd.spawn().map_err(|e| format!("启动 scrcpy 失败: {}", e))
 }
 
@@ -409,5 +452,38 @@ mod tests {
                 "--video-encoder=path"
             ]
         );
+    }
+
+    #[test]
+    fn expects_window_respects_headless_flags_and_operands() {
+        let mut options = sample_options();
+        assert!(options.expects_window());
+
+        for headless in [
+            "--no-window",
+            "--no-playback",
+            "--no-video-playback",
+            "--no-video",
+            "-N",
+            "-SN",
+            "-SNrclip.mp4",
+        ] {
+            options.extra_args = parse_extra_args(headless);
+            assert!(
+                !options.expects_window(),
+                "expected headless for {headless}"
+            );
+        }
+
+        for windowed in [
+            "--otg",
+            "-rN.mp4",
+            "-sN123",
+            "-Sw --turn-screen-off",
+            "-- --no-window",
+        ] {
+            options.extra_args = parse_extra_args(windowed);
+            assert!(options.expects_window(), "expected window for {windowed}");
+        }
     }
 }

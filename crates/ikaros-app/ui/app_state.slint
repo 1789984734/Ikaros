@@ -29,6 +29,9 @@ export global App {
     in property <bool> is_shell_busy: false;
     in-out property <string> shell_input_text: "";
     in property <bool> is_mirroring: false;
+    // 0: 未投屏, 1: 启动中, 2: 启动超时未见窗口, 3: 正在投屏
+    in property <int> mirroring_phase: 0;
+    in property <string> mirroring_error: "";
     in property <bool> scrcpy_using_fallback: false;
     in-out property <string> scrcpy_path: "";
     in-out property <int> scrcpy_max_size;
