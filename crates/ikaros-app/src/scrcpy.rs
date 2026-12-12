@@ -13,7 +13,7 @@ pub const BIT_RATE_PRESETS: [&str; 4] = ["4M", "8M", "16M", "32M"];
 /// 视频编码预设, UI 下标 0 表示默认
 pub const VIDEO_CODECS: [&str; 3] = ["h264", "h265", "av1"];
 
-// Required operands in scrcpy v5.0.1. A separate operand may itself start with '-'.
+// Required operands in scrcpy v5.1. A separate operand may itself start with '-'.
 const LONG_OPTIONS_WITH_VALUE: &str = "angle audio-bit-rate audio-buffer audio-codec \
     audio-codec-options audio-encoder audio-source audio-output-buffer video-bit-rate \
     background-color camera-ar camera-facing camera-fps camera-id camera-size camera-zoom \
@@ -21,7 +21,7 @@ const LONG_OPTIONS_WITH_VALUE: &str = "angle audio-bit-rate audio-buffer audio-c
     keyboard max-size max-fps min-size-alignment mouse mouse-bind orientation port push-target \
     record record-format record-orientation render-driver render-fit serial screen-off-timeout \
     shortcut-mod start-app time-limit tunnel-host tunnel-port verbosity v4l2-sink v4l2-buffer \
-    video-buffer video-codec video-codec-options video-encoder video-source window-title \
+    vd-name video-buffer video-codec video-codec-options video-encoder video-source window-title \
     window-x window-y window-width window-height";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -438,7 +438,7 @@ mod tests {
     fn recovery_leaves_flag_like_operands_untouched() {
         let mut options = sample_options();
         options.extra_args = parse_extra_args(
-            "--window-title --record=title.mp4 --push-target --video-encoder=path --video-codec=h265",
+            "--window-title --record=title.mp4 --push-target --video-encoder=path --vd-name --video-encoder=custom --vd-name --record=clip.mp4 --video-codec=h265",
         );
         assert!(options.recording_path().is_none());
         assert!(options.uses_h265_video());
@@ -449,7 +449,11 @@ mod tests {
                 "--window-title",
                 "--record=title.mp4",
                 "--push-target",
-                "--video-encoder=path"
+                "--video-encoder=path",
+                "--vd-name",
+                "--video-encoder=custom",
+                "--vd-name",
+                "--record=clip.mp4"
             ]
         );
     }

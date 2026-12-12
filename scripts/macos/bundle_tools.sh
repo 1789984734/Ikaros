@@ -8,11 +8,11 @@ script_dir=$(cd "$(dirname "$0")" && pwd)
 notices_dir="$(dirname "$(dirname "$tools_dir")")/ThirdPartyNotices"
 
 # 校验值随版本更新，分别取自 scrcpy 的 doc/macos.md 和 app/deps/adb_macos.sh。
-scrcpy_version=v5.0.1
+scrcpy_version=v5.1
 release_url="https://github.com/Genymobile/scrcpy/releases/download/$scrcpy_version"
 arm_package="scrcpy-macos-aarch64-$scrcpy_version"
 intel_package="scrcpy-macos-x86_64-$scrcpy_version"
-platform_tools_zip=platform-tools_r37.0.1-darwin.zip
+platform_tools_zip=platform-tools_r37.0.4-darwin.zip
 
 mkdir -p "$cache_dir" "$tools_dir" "$notices_dir"
 download_dir=$(mktemp -d "$cache_dir/.download.XXXXXXXX")
@@ -38,9 +38,9 @@ cache_archive() {
     mv -f "$download_dir/$filename" "$cache_dir/$filename"
 }
 
-cache_archive "$release_url/$arm_package.tar.gz" 33611e51977a8289e2e124b220f727895181ef2eb9060e0987a4dc2db9cf0d6b
-cache_archive "$release_url/$intel_package.tar.gz" 31a5467a9e907f162b093267cbbab1276b15c6e709c2ea8159566a8d165beb50
-cache_archive "https://dl.google.com/android/repository/$platform_tools_zip" ee39ad5967e95c2a07f04dbcbde96b1a0c916ba376096db5d2f498b7727a5d1d
+cache_archive "$release_url/$arm_package.tar.gz" 7b7a3323ab4936bcfee60b4312c58406a8367339f528f5d3a0b871798a8eaa26
+cache_archive "$release_url/$intel_package.tar.gz" 54a6b3184c72d6fb1a0dda7cb1f38cc6c83ea76f1d8d5ff221fe1a6870a2af93
+cache_archive "https://dl.google.com/android/repository/$platform_tools_zip" afc79bd65189cd57bbd55ee86cecbf5ceac7df986eb44c089fe20b2797112045
 
 for package in "$arm_package" "$intel_package"; do
     tar -xzf "$cache_dir/$package.tar.gz" -C "$work_dir"
