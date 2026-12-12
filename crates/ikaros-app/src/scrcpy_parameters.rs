@@ -1,4 +1,4 @@
-pub const DOCUMENTATION_VERSION: &str = "v5.0.1";
+pub const DOCUMENTATION_VERSION: &str = "v5.1";
 pub const UNKNOWN_DESCRIPTION: &str = "暂未收录此参数的说明，请查阅所用 scrcpy 版本的官方文档。";
 
 pub struct ParameterHelp {
@@ -158,6 +158,15 @@ pub const PARAMETERS: &[ParameterHelp] = &[
         source: "virtual-display.md#new-display",
     },
     ParameterHelp {
+        name: "--vd-name",
+        short: None,
+        takes_value: true,
+        example: "--vd-name=mydisplay",
+        description:
+            "自定义虚拟显示屏名称，默认为 scrcpy；适用于 --new-display 或普通投屏创建的虚拟屏。",
+        source: "virtual-display.md#display-name",
+    },
+    ParameterHelp {
         name: "--start-app",
         short: None,
         takes_value: true,
@@ -250,5 +259,20 @@ mod tests {
         for argument in ["", "-", "--", "demo.mp4", "--recording=demo.mp4", "-Sq"] {
             assert_eq!(describe_argument(argument), UNKNOWN_DESCRIPTION);
         }
+    }
+
+    #[test]
+    fn vd_name_help_and_documentation_url_match_v5_1() {
+        let description = describe_argument("--vd-name=demo");
+        assert_ne!(description, UNKNOWN_DESCRIPTION);
+        assert!(description.contains("虚拟显示屏名称"));
+        let param = PARAMETERS
+            .iter()
+            .find(|parameter| parameter.name == "--vd-name")
+            .unwrap();
+        assert_eq!(
+            param.documentation_url(),
+            "https://github.com/Genymobile/scrcpy/blob/v5.1/doc/virtual-display.md#display-name"
+        );
     }
 }

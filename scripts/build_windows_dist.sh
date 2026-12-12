@@ -12,7 +12,7 @@ TOOLS_DIR="$OUTPUT_DIR/tools/scrcpy"
 ZIP_FILE="$DIST_DIR/${PACKAGE_NAME}.zip"
 
 # 官方发布的 Windows 平台便携包 (含完整匹配的 adb.exe 与 scrcpy.exe 及运行时库)
-SCRCPY_VERSION="v5.0.1"
+SCRCPY_VERSION="v5.1"
 SCRCPY_ZIP="scrcpy-win64-${SCRCPY_VERSION}.zip"
 SCRCPY_URL="https://github.com/Genymobile/scrcpy/releases/download/${SCRCPY_VERSION}/${SCRCPY_ZIP}"
 
