@@ -72,7 +72,7 @@ fn identifier_state() -> crate::mvi::state::AppViewState {
 }
 
 #[test]
-fn sidebar_copies_three_identifiers_only_when_ready_for_the_selected_device() {
+fn sidebar_copies_available_identifiers_for_the_selected_device() {
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
     let ui = AppWindow::new().unwrap();
@@ -106,16 +106,34 @@ fn sidebar_copies_three_identifiers_only_when_ready_for_the_selected_device() {
     state.devices[1].status = ikaros_domain::DeviceStatus::Offline;
     crate::apply_common_state(&ui, &state);
     click_copy();
+    assert!(copied.borrow().is_empty());
+
+    // 缺失项被忽略，只复制非空标识。
     state.devices[1].status = ikaros_domain::DeviceStatus::Device;
     state.selected_device_detail.as_mut().unwrap().bluetooth_mac = None;
     crate::apply_common_state(&ui, &state);
     click_copy();
+    assert_eq!(
+        *copied.borrow(),
+        ["IMEI1: 860000000000001\nSN: 192.0.2.10:5555"]
+    );
+    copied.borrow_mut().clear();
+
     let detail = state.selected_device_detail.as_mut().unwrap();
     detail.bluetooth_mac = Some("AA:BB:CC:DD:EE:FF".into());
     detail.imei = None;
     crate::apply_common_state(&ui, &state);
     click_copy();
-    assert!(copied.borrow().is_empty());
+    assert_eq!(
+        *copied.borrow(),
+        ["SN: 192.0.2.10:5555\n蓝牙 MAC: AA:BB:CC:DD:EE:FF"]
+    );
+    copied.borrow_mut().clear();
+
+    state.selected_device_detail.as_mut().unwrap().bluetooth_mac = None;
+    crate::apply_common_state(&ui, &state);
+    click_copy();
+    assert_eq!(*copied.borrow(), ["SN: 192.0.2.10:5555"]);
 }
 
 #[test]

@@ -124,8 +124,7 @@ export component AppWindow inherits Window {
                     && App.selected_device_index < App.device_list.length
                     && App.device_list[App.selected_device_index].serial == App.current_serial;
                 clicked => {
-                    App.copy_device_identifiers("IMEI1: " + App.device_imei
-                        + "\nSN: " + App.current_serial + "\n蓝牙 MAC: " + App.device_bluetooth_mac);
+                    App.copy_device_identifiers(App.device_identifiers_text);
                 }
             }
 
