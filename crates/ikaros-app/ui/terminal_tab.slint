@@ -4,21 +4,46 @@ import { App } from "app_state.slint";
 export component TerminalTab inherits VerticalLayout {
     spacing: 10px;
 
+    // 滚动跟随控制与测试可观测只读几何属性
+    private property <bool> follow-bottom: true;
+    private property <length> bottom-y: min(0px, output-scroll.visible-height - output-scroll.content-height);
+    private property <length> distance-to-bottom: output-scroll.content-y - self.bottom-y;
+
+    out property <length> output-visible-width: output-scroll.visible-width;
+    out property <length> output-visible-height: output-scroll.visible-height;
+    out property <length> output-content-height: output-scroll.content-height;
+    out property <length> output-scroll-y: output-scroll.content-y;
+    out property <length> output-text-x: output-text.x;
+    out property <length> output-text-y: output-text.y;
+    out property <length> output-text-width: output-text.width;
+
+    // 统一提交命令并恢复自动跟随最新输出到底部
+    function submit-command(cmd: string) {
+        root.follow-bottom = true;
+        App.execute_shell(cmd);
+        App.shell_input_text = "";
+    }
+
+    // 合并高频流式输出造成的布局变化，异步稳定滚至底部
+    Timer {
+        interval: 16ms;
+        running: root.follow-bottom && abs(root.distance-to-bottom) > 0.5px;
+        triggered => { output-scroll.content-y = root.bottom-y; }
+    }
+
     HorizontalLayout {
         spacing: 10px;
         cmd_input := LineEdit {
             text <=> App.shell_input_text;
             placeholder-text: "输入 shell 命令 (例如: ls -l /sdcard, pm list packages)";
             accepted => {
-                App.execute_shell(self.text);
-                App.shell_input_text = "";
+                root.submit-command(self.text);
             }
         }
         Button {
             text: "执行";
             clicked => {
-                App.execute_shell(cmd_input.text);
-                App.shell_input_text = "";
+                root.submit-command(cmd_input.text);
             }
         }
         Button {
@@ -32,7 +57,7 @@ export component TerminalTab inherits VerticalLayout {
             clicked => { App.shell_history_down(); }
         }
         Button {
-            text: App.is_shell_busy ? "⏹ 中断" : "⏹ 中断";
+            text: "⏹ 中断";
             enabled: App.is_shell_busy;
             clicked => { App.interrupt_shell(); }
         }
@@ -45,6 +70,7 @@ export component TerminalTab inherits VerticalLayout {
     }
 
     Rectangle {
+        vertical-stretch: 1;
         border-radius: 8px;
         background: #12131a;
         border-width: 1px;
@@ -52,8 +78,25 @@ export component TerminalTab inherits VerticalLayout {
 
         VerticalLayout {
             padding: 12px;
-            ScrollView {
-                Text {
+            output-scroll := ScrollView {
+                min-width: 0px;
+                min-height: 0px;
+                horizontal-stretch: 1;
+                vertical-stretch: 1;
+                horizontal-scrollbar-policy: always-off;
+                vertical-scrollbar-policy: as-needed;
+                content-width: self.visible-width;
+                content-height: max(self.visible-height, output-text.preferred-height);
+                // 滚轮事件在动画初始尚未位移时即触发 scrolled，直接停止跟随避免被定时器拉回底部
+                scrolled => { root.follow-bottom = false; }
+
+                output-text := Text {
+                    x: 0px;
+                    y: 0px;
+                    // 为右侧垂直滚动条预留 14px，确保 word-wrap 按视口折行而不被遮挡或水平溢出
+                    width: max(0px, output-scroll.visible-width - 14px);
+                    height: self.preferred-height;
+                    vertical-alignment: top;
                     text: App.shell_output;
                     color: #00e575;
                     font-family: "monospace";

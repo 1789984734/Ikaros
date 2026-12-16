@@ -274,6 +274,26 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SnapshotChannel {
+    Main,
+    Log,
+    Performance,
+    ShellOutput,
+    Transfer,
+}
+
+/// 按更新频率归类快照刷新通道：仅终端流式增量输出走独立通道，命令结束走主通道以同步状态栏与忙碌态
+fn snapshot_channel(intent: &AppIntent) -> SnapshotChannel {
+    match intent {
+        AppIntent::PerformanceSampled { .. } => SnapshotChannel::Performance,
+        AppIntent::ShellOutputReceived(_) => SnapshotChannel::ShellOutput,
+        AppIntent::TransferProgressUpdated(_) => SnapshotChannel::Transfer,
+        AppIntent::LogEntriesReceived { .. } => SnapshotChannel::Log,
+        _ => SnapshotChannel::Main,
+    }
+}
+
 /// Keep only the latest snapshot; log bursts must never queue work on the UI thread.
 fn start_state_loop(
     mut store: AppStore,
@@ -289,19 +309,22 @@ fn start_state_loop(
         let mut shell_revision = 0_u64;
         let mut transfer_revision = 0_u64;
         while let Some(intent) = intents.recv().await {
-            if matches!(&intent, AppIntent::PerformanceSampled { .. }) {
-                performance_revision = performance_revision.wrapping_add(1);
-            } else if matches!(
-                &intent,
-                AppIntent::ShellOutputReceived(_) | AppIntent::ShellCommandFinished { .. }
-            ) {
-                shell_revision = shell_revision.wrapping_add(1);
-            } else if matches!(&intent, AppIntent::TransferProgressUpdated(_)) {
-                transfer_revision = transfer_revision.wrapping_add(1);
-            } else if matches!(&intent, AppIntent::LogEntriesReceived { .. }) {
-                log_revision = log_revision.wrapping_add(1);
-            } else {
-                revision = revision.wrapping_add(1);
+            match snapshot_channel(&intent) {
+                SnapshotChannel::Performance => {
+                    performance_revision = performance_revision.wrapping_add(1);
+                }
+                SnapshotChannel::ShellOutput => {
+                    shell_revision = shell_revision.wrapping_add(1);
+                }
+                SnapshotChannel::Transfer => {
+                    transfer_revision = transfer_revision.wrapping_add(1);
+                }
+                SnapshotChannel::Log => {
+                    log_revision = log_revision.wrapping_add(1);
+                }
+                SnapshotChannel::Main => {
+                    revision = revision.wrapping_add(1);
+                }
             }
             store.dispatch(intent).await;
             snapshots.send_replace((
@@ -518,13 +541,25 @@ pub(crate) fn apply_device_hardware_to_ui(ui: &AppWindow, state: &AppViewState) 
         .filter(|detail| selected.is_some_and(|device| device.serial == detail.serial))
     {
         let has_value = |value: &str| !value.trim().is_empty();
+        let identifiers: Vec<String> = [
+            ("IMEI1", detail.imei.as_deref().unwrap_or_default()),
+            ("SN", detail.serial.as_str()),
+            (
+                "蓝牙 MAC",
+                detail.bluetooth_mac.as_deref().unwrap_or_default(),
+            ),
+        ]
+        .into_iter()
+        .filter(|(_, value)| has_value(value))
+        .map(|(label, value)| format!("{label}: {value}"))
+        .collect();
         let can_copy = selected
             .is_some_and(|device| device.status == ikaros_domain::DeviceStatus::Device)
-            && has_value(&detail.serial)
-            && detail.imei.as_deref().is_some_and(has_value)
-            && detail.bluetooth_mac.as_deref().is_some_and(has_value);
+            && !identifiers.is_empty();
         ui.global::<App>()
             .set_device_identifiers_available(can_copy);
+        ui.global::<App>()
+            .set_device_identifiers_text(identifiers.join("\n").into());
         ui.global::<App>()
             .set_device_model(detail.model.clone().into());
         ui.global::<App>()
@@ -566,6 +601,7 @@ pub(crate) fn apply_device_hardware_to_ui(ui: &AppWindow, state: &AppViewState) 
             .set_device_build_number(build_number.into());
     } else {
         ui.global::<App>().set_device_identifiers_available(false);
+        ui.global::<App>().set_device_identifiers_text("".into());
         ui.global::<App>().set_device_model("暂无选中设备".into());
         ui.global::<App>().set_device_brand("-".into());
         ui.global::<App>().set_device_android_version("-".into());
@@ -635,4 +671,46 @@ fn apply_packages_to_ui(ui: &AppWindow, state: &AppViewState) {
     ui.global::<App>().set_app_status_text(app_status.into());
     let app_model = std::rc::Rc::new(VecModel::from(app_items_vec));
     ui.global::<App>().set_app_items(ModelRc::from(app_model));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ikaros_domain::TransferProgress;
+
+    #[test]
+    fn snapshot_channel_routes_terminal_finish_through_main_channel() {
+        assert_eq!(
+            snapshot_channel(&AppIntent::ShellOutputReceived("ok\n".into())),
+            SnapshotChannel::ShellOutput
+        );
+        assert_eq!(
+            snapshot_channel(&AppIntent::ShellCommandFinished {
+                generation: 1,
+                error: None,
+            }),
+            SnapshotChannel::Main
+        );
+        assert_eq!(
+            snapshot_channel(&AppIntent::ExecuteShell("ls".into())),
+            SnapshotChannel::Main
+        );
+        assert_eq!(
+            snapshot_channel(&AppIntent::LogEntriesReceived {
+                generation: 1,
+                entries: vec![],
+            }),
+            SnapshotChannel::Log
+        );
+        assert_eq!(
+            snapshot_channel(&AppIntent::TransferProgressUpdated(TransferProgress {
+                filename: "demo.apk".into(),
+                transferred_bytes: 50,
+                total_bytes: 100,
+                speed_bytes_per_sec: 50,
+                is_completed: false,
+            })),
+            SnapshotChannel::Transfer
+        );
+    }
 }
