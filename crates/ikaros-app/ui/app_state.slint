@@ -67,7 +67,8 @@ export global App {
     in-out property <bool> file_confirm_visible: false;
     in-out property <string> file_confirm_path: "";
     in-out property <string> wireless_address: "";
-    in-out property <int> record_seconds_index: 1; // 0: 15s 1: 30s 2: 60s
+    in property <bool> is_screen_recording: false;
+    in property <bool> is_screen_recording_stopping: false;
     in property <[AppItemData]> app_items: [];
     in-out property <int> app_filter_tab: 0; // 0: 全部, 1: 系统, 2: 第三方
     in property <string> app_search_query;
@@ -153,7 +154,8 @@ export global App {
     callback remove_wireless_history(string);
     callback enable_wireless_mode();
     callback capture_screenshot();
-    callback capture_screen_recording(int);
+    callback start_screen_recording();
+    callback stop_screen_recording();
     callback capture_bugreport();
     callback export_performance_csv();
     callback export_filtered_logs();

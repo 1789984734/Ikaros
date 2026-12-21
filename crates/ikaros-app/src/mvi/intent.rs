@@ -212,9 +212,16 @@ pub enum AppIntent {
     // ========== 设备快捷工具意图 ==========
     /// 截取当前设备屏幕并保存到本地
     CaptureScreenshot,
-    /// 录制指定秒数的设备屏幕
-    CaptureScreenRecording {
-        seconds: u32,
+    /// 使用 scrcpy 开始不限定时长的设备录屏
+    StartScreenRecording {
+        binary_path: String,
+    },
+    /// 手动停止当前录屏并完成视频封装
+    StopScreenRecording,
+    /// 当前录屏进程已结束并返回保存结果
+    ScreenRecordingFinished {
+        serial: String,
+        message: String,
     },
     /// 生成 zip 格式 Bug 报告并保存到本地
     CaptureBugreport,

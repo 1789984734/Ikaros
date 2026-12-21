@@ -39,6 +39,8 @@ mod mirroring;
 mod package_store;
 #[path = "performance.rs"]
 mod performance;
+#[path = "screen_recording.rs"]
+mod screen_recording;
 #[path = "terminal_store.rs"]
 mod terminal_store;
 
@@ -53,6 +55,7 @@ pub struct AppStore {
     intent_sender: UnboundedSender<AppIntent>,
     /// 投屏进程的停止信号；设备与 PID 的对应关系由 ViewState 统一维护。
     scrcpy_stop_txs: HashMap<u32, watch::Sender<bool>>,
+    screen_recording_stop_tx: Option<watch::Sender<bool>>,
     mirroring_monitor: mirroring::MirroringMonitorConfig,
     logcat_stop_tx: Option<watch::Sender<bool>>,
     /// Full history stays in the store and is never copied into UI snapshots.
@@ -104,6 +107,7 @@ impl AppStore {
             logcat_usecases,
             intent_sender,
             scrcpy_stop_txs: HashMap::new(),
+            screen_recording_stop_tx: None,
             mirroring_monitor: mirroring::MirroringMonitorConfig::default(),
             logcat_stop_tx: None,
             logs_ring_buffer: VecDeque::with_capacity(LOG_HISTORY_LIMIT),
@@ -175,8 +179,12 @@ impl AppStore {
             AppIntent::RemoveWirelessHistory(address) => self.on_remove_wireless_history(address),
             AppIntent::EnableWirelessMode => self.on_enable_wireless_mode(),
             AppIntent::CaptureScreenshot => self.on_capture_screenshot(),
-            AppIntent::CaptureScreenRecording { seconds } => {
-                self.on_capture_screen_recording(seconds)
+            AppIntent::StartScreenRecording { binary_path } => {
+                self.on_start_screen_recording(binary_path)
+            }
+            AppIntent::StopScreenRecording => self.on_stop_screen_recording(),
+            AppIntent::ScreenRecordingFinished { serial, message } => {
+                self.on_screen_recording_finished(serial, message)
             }
             AppIntent::CaptureBugreport => self.on_capture_bugreport(),
 
