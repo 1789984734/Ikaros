@@ -4,7 +4,6 @@ use ikaros_domain::{Device, DeviceStatus};
 use ikaros_usecase::{
     AppUseCases, DeviceUseCases, FileUseCases, LogcatUseCases, PerformanceUseCases,
 };
-use std::{sync::Arc, time::Duration};
 use tokio::sync::mpsc::{self, UnboundedReceiver};
 
 fn device(serial: &str) -> Device {

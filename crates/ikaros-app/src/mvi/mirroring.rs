@@ -94,7 +94,7 @@ fn is_ready_log_line(line: &str) -> bool {
 }
 
 impl AppStore {
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(super) fn set_mirroring_monitor(&mut self, config: MirroringMonitorConfig) {
         self.mirroring_monitor = config;
     }

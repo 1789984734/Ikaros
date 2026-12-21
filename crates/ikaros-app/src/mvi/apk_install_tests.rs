@@ -309,8 +309,8 @@ async fn apk_and_apkm_files_share_one_batch_and_clean_extracted_splits() {
     let (repo, _started) = RecordingPackages::new(false);
     let (mut store, mut rx, _directory) = store(repo.clone(), &["device-a"]);
     let packages = tempfile::tempdir().unwrap();
-    let plain_apk = packages.path().join("plain.apk");
-    let apkm = packages.path().join("bundle.apkm");
+    let plain_apk = packages.path().join("普通 应用.ApK");
+    let apkm = packages.path().join("分包 应用.APKM");
     std::fs::write(&plain_apk, b"plain").unwrap();
     let file = std::fs::File::create(&apkm).unwrap();
     let mut writer = zip::ZipWriter::new(file);

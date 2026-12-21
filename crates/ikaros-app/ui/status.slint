@@ -1,50 +1,71 @@
+import { Theme } from "theme.slint";
 import { ScrollView } from "std-widgets.slint";
 
-export component StatusIndicator inherits Rectangle {
-    in property <string> message;
-    in property <bool> busy;
+// 路径和错误消息按可用宽度换行。超长内容独立滚动，避免挤走列表和操作按钮。
+export component ScrollableText inherits Rectangle {
+    in property <string> text;
+    in property <length> height-limit: 4 * root.font-size * Theme.line-spacing;
+    in property <length> font-size: 12px;
+    in property <color> text-color: Theme.secondary;
 
     min-width: 0px;
     preferred-width: 0px;
     horizontal-stretch: 1;
     vertical-stretch: 0;
-    height: max(28px, min(120px, status-text.preferred-height + 16px));
-    border-radius: 6px;
-    background: #1f2230;
+    height: min(root.height-limit, label.preferred-height);
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    changed text => { scroll.content-y = 0px; }
 
-    changed message => { status-scroll.content-y = 0px; }
+    scroll := ScrollView {
+        x: -Theme.scroll-inset;
+        y: -Theme.scroll-inset;
+        width: root.width + 2 * Theme.scroll-inset;
+        height: root.height + 2 * Theme.scroll-inset;
+        horizontal-scrollbar-policy: always-off;
+        content-width: self.visible-width;
+        content-height: label.height;
+        label := Text {
+            x: 0px;
+            y: 0px;
+            width: max(0px, scroll.visible-width - Theme.scroll-gutter);
+            height: self.preferred-height;
+            text: root.text;
+            accessible-role: none;
+            font-size: root.font-size;
+            color: root.text-color;
+            wrap: word-wrap;
+            line-height-factor: Theme.line-spacing;
+        }
+    }
+}
 
-    HorizontalLayout {
-        height: 100%;
-        padding: 6px;
-        spacing: 6px;
-        Text {
-            width: 14px;
-            height: 100%;
-            text: root.busy ? "⏳" : "🟢";
-            font-size: 11px;
-            vertical-alignment: center;
-        }
-        status-scroll := ScrollView {
-            min-width: 0px;
-            min-height: 0px;
-            preferred-width: 0px;
-            height: 100%;
-            horizontal-stretch: 1;
-            horizontal-scrollbar-policy: always-off;
-            vertical-scrollbar-policy: as-needed;
-            content-width: self.visible-width;
-            content-height: status-text.height;
-            status-text := Text {
-                width: max(0px, status-scroll.visible-width - 10px);
-                height: max(status-scroll.visible-height, self.preferred-height);
-                text: root.message;
-                font-size: 11px;
-                color: #8a90a6;
-                vertical-alignment: center;
-                wrap: word-wrap;
-                accessible-label: "状态信息";
-            }
-        }
+export component StatusIndicator inherits Rectangle {
+    in property <string> message;
+    in property <bool> busy;
+    in property <length> height-limit;
+
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    height: max(28px, status-text.height + 16px);
+
+    Rectangle {
+        x: 18.5px;
+        width: 7px;
+        height: 7px;
+        y: (root.height - self.height) / 2;
+        border-radius: 4px;
+        background: root.busy ? Theme.warning : Theme.blue;
+    }
+    status-text := ScrollableText {
+        x: 40px + Theme.scroll-inset;
+        y: (root.height - self.height) / 2;
+        width: root.width - self.x - Theme.scroll-inset;
+        height-limit: root.height-limit - 16px;
+        text: root.message;
+        font-size: 11px;
+        accessible-label: "状态信息 " + root.message;
     }
 }

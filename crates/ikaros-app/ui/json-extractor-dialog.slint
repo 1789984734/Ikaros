@@ -1,4 +1,6 @@
-import { Button, LineEdit, ListView, ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Button, LineEdit } from "controls.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
 import { App } from "app_state.slint";
 import { JsonFieldItemData } from "types.slint";
 
@@ -13,7 +15,7 @@ export component JsonExtractorDialog inherits Rectangle {
     y: 0px;
     width: 100%;
     height: 100%;
-    background: #000000a6;
+    background: Theme.scrim;
 
     // 点击遮罩空白区域关闭弹窗，并拦截遮罩层上的滚轮事件防止穿透到底层
     TouchArea {
@@ -26,11 +28,14 @@ export component JsonExtractorDialog inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         width: min(920px, parent.width - 40px);
-        height: min(680px, parent.height - 40px);
-        background: #1c202c;
-        border-radius: 12px;
+        height: min(680px, parent.height - 88px);
+        background: Theme.surface;
+        border-radius: 22px;
+        drop-shadow-color: Theme.shadow;
+        drop-shadow-blur: 22px;
+        drop-shadow-offset-y: 7px;
         border-width: 1px;
-        border-color: #3b4259;
+        border-color: Theme.edge;
         clip: true;
 
         // 拦截点击与未消费的滚轮事件，防止点击弹窗内部时触发遮罩关闭或滚轮穿透
@@ -51,59 +56,47 @@ export component JsonExtractorDialog inherits Rectangle {
                     text: "JSON 键值对提取";
                     font-size: 16px;
                     font-weight: 700;
-                    color: #ffffff;
+                    color: Theme.ink;
                     vertical-alignment: center;
                 }
 
                 Text {
                     text: "（共 " + App.json_extractor_total_count + " 项）";
                     font-size: 13px;
-                    color: #8b92b0;
+                    color: Theme.secondary;
                     vertical-alignment: center;
                 }
 
                 Rectangle { }
 
                 Button {
-                    text: "复制完整美化 JSON";
+                    text: "复制完整 JSON";
+                    glyph: @image-url("icons/copy.svg");
                     clicked => {
                         App.copy_clipboard(App.json_extractor_raw_pretty);
                     }
                 }
 
-                // 优雅的 SVG 关闭图标按钮
-                close_btn := Rectangle {
+                Button {
                     width: 30px;
                     height: 30px;
-                    border-radius: 6px;
-                    background: close_touch.has-hover ? #33394d : transparent;
-                    animate background { duration: 120ms; }
-
-                    Image {
-                        width: 14px;
-                        height: 14px;
-                        x: (parent.width - self.width) / 2;
-                        y: (parent.height - self.height) / 2;
-                        source: @image-url("icons/close.svg");
-                        colorize: close_touch.has-hover ? #ff7b7b : #9097b2;
-                        animate colorize { duration: 120ms; }
-                    }
-
-                    close_touch := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => { App.close_json_extractor(); }
-                    }
+                    y: (parent.height - self.height) / 2;
+                    flat: true;
+                    glyph: @image-url("icons/close.svg");
+                    accessible-label: "关闭";
+                    clicked => { App.close_json_extractor(); }
                 }
             }
 
             // 搜索过滤栏
             HorizontalLayout {
-                height: 34px;
+                height: 32px;
                 spacing: 10px;
 
                 search_input := LineEdit {
                     horizontal-stretch: 1;
-                    placeholder-text: "搜索键名路径或值 (如 data.qrCode, requestId)...";
+                    glyph: @image-url("icons/search.svg");
+                    placeholder-text: "搜索路径或值，如 data.qrCode、requestId";
                     text: App.json_extractor_search;
                     edited(query) => {
                         App.json_extractor_search = query;
@@ -127,12 +120,14 @@ export component JsonExtractorDialog inherits Rectangle {
             // 表头栏
             Rectangle {
                 height: 28px;
-                background: #151722;
+                background: Theme.inset;
                 border-radius: 4px;
 
                 HorizontalLayout {
+                    width: fields.visible-width;
+                    x: (parent.width - self.width) / 2;
                     padding-left: 12px;
-                    padding-right: 12px;
+                    padding-right: 18px;
                     spacing: 10px;
 
                     Text {
@@ -140,16 +135,17 @@ export component JsonExtractorDialog inherits Rectangle {
                         text: "键名路径 (Key Path)";
                         font-size: 12px;
                         font-weight: 600;
-                        color: #8b92b0;
+                        color: Theme.secondary;
                         vertical-alignment: center;
                     }
 
                     Text {
                         width: 70px;
                         text: "类型";
+                        horizontal-alignment: center;
                         font-size: 12px;
                         font-weight: 600;
-                        color: #8b92b0;
+                        color: Theme.secondary;
                         vertical-alignment: center;
                     }
 
@@ -158,7 +154,7 @@ export component JsonExtractorDialog inherits Rectangle {
                         text: "值 (Value)";
                         font-size: 12px;
                         font-weight: 600;
-                        color: #8b92b0;
+                        color: Theme.secondary;
                         vertical-alignment: center;
                     }
 
@@ -167,7 +163,7 @@ export component JsonExtractorDialog inherits Rectangle {
                         text: "操作";
                         font-size: 12px;
                         font-weight: 600;
-                        color: #8b92b0;
+                        color: Theme.secondary;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
@@ -178,11 +174,11 @@ export component JsonExtractorDialog inherits Rectangle {
             Rectangle {
                 horizontal-stretch: 1;
                 vertical-stretch: 1;
-                min-height: 180px;
-                background: #141622;
+                min-height: 100px;
+                background: Theme.surface;
                 border-radius: 6px;
                 border-width: 1px;
-                border-color: #2b2e40;
+                border-color: Theme.divider;
                 clip: true;
 
                 if App.json_extractor_fields.length == 0: Rectangle {
@@ -193,16 +189,18 @@ export component JsonExtractorDialog inherits Rectangle {
                         Text {
                             text: App.json_extractor_total_count == 0 ? "未解析到有效键值对" : "无匹配搜索结果";
                             font-size: 14px;
-                            color: #6d748f;
+                            color: Theme.muted;
                             horizontal-alignment: center;
                         }
                     }
                 }
 
-                if App.json_extractor_fields.length > 0: ListView {
+                fields := ListView {
+                    horizontal-scrollbar-policy: always-off;
+                    content-width: self.visible-width;
                     for item[idx] in App.json_extractor_fields: Rectangle {
                         height: 36px;
-                        background: root.selected_index == idx ? #232c42 : (row_touch.has-hover ? #1c2133 : (Math.mod(idx, 2) == 0 ? #141622 : #171926));
+                        background: root.selected_index == idx ? Theme.selection : (row_touch.has-hover ? Theme.hover : (Math.mod(idx, 2) == 0 ? Theme.surface : Theme.inset));
                         animate background { duration: 100ms; }
 
                         row_touch := TouchArea {
@@ -217,21 +215,22 @@ export component JsonExtractorDialog inherits Rectangle {
                             width: 3px;
                             height: parent.height - 8px;
                             border-radius: 2px;
-                            background: #4f80ff;
+                            background: Theme.blue;
                         }
 
                         HorizontalLayout {
                             padding-left: 12px;
-                            padding-right: 12px;
+                            padding-right: 18px;
                             spacing: 10px;
 
                             // 键名
                             Text {
                                 width: 250px;
                                 text: item.path;
+                                Tooltip { text: @markdown("\{item.path}"); }
                                 font-size: 12px;
                                 font-weight: 600;
-                                color: root.selected_index == idx ? #ffffff : #9cdcfe;
+                                color: root.selected_index == idx ? Theme.ink : Theme.teal;
                                 overflow: elide;
                                 vertical-alignment: center;
                             }
@@ -242,18 +241,18 @@ export component JsonExtractorDialog inherits Rectangle {
                                 height: 20px;
                                 y: (parent.height - self.height) / 2;
                                 border-radius: 4px;
-                                background: item.value_type == "string" ? #3c3228 :
-                                            item.value_type == "number" ? #23382c :
-                                            item.value_type == "boolean" ? #1f334a :
-                                            item.value_type == "object" ? #392842 : #282a36;
+                                background: item.value_type == "string" ? Theme.warning.with-alpha(0.13) :
+                                            item.value_type == "number" ? Theme.positive.with-alpha(0.13) :
+                                            item.value_type == "boolean" ? Theme.selection :
+                                            item.value_type == "object" ? Theme.purple.with-alpha(0.13) : Theme.inset;
 
                                 Text {
                                     text: item.value_type;
                                     font-size: 11px;
-                                    color: item.value_type == "string" ? #ce9178 :
-                                           item.value_type == "number" ? #b5cea8 :
-                                           item.value_type == "boolean" ? #4fc1ff :
-                                           item.value_type == "object" ? #c586c0 : #a0a0a0;
+                                    color: item.value_type == "string" ? Theme.warning :
+                                           item.value_type == "number" ? Theme.positive :
+                                           item.value_type == "boolean" ? Theme.blue :
+                                           item.value_type == "object" ? Theme.purple : Theme.secondary;
                                     horizontal-alignment: center;
                                     vertical-alignment: center;
                                 }
@@ -262,9 +261,10 @@ export component JsonExtractorDialog inherits Rectangle {
                             // 值（单行截断概览）
                             Text {
                                 horizontal-stretch: 1;
-                                text: item.value;
+                                min-width: 0px;
+                                text: item.value.replace-all("\n", " ");
                                 font-size: 12px;
-                                color: root.selected_index == idx ? #ffffff : #cdd4e0;
+                                color: root.selected_index == idx ? Theme.ink : Theme.secondary;
                                 overflow: elide;
                                 vertical-alignment: center;
                             }
@@ -277,6 +277,8 @@ export component JsonExtractorDialog inherits Rectangle {
 
                                 Button {
                                     width: 65px;
+                                    height: 26px;
+                                    y: (parent.height - self.height) / 2;
                                     text: "复制值";
                                     clicked => {
                                         root.selected_index = idx;
@@ -286,6 +288,8 @@ export component JsonExtractorDialog inherits Rectangle {
 
                                 Button {
                                     width: 65px;
+                                    height: 26px;
+                                    y: (parent.height - self.height) / 2;
                                     text: "复制键";
                                     clicked => {
                                         root.selected_index = idx;
@@ -299,7 +303,7 @@ export component JsonExtractorDialog inherits Rectangle {
                         Rectangle {
                             y: parent.height - 1px;
                             height: 1px;
-                            background: #1f2334;
+                            background: Theme.divider;
                         }
                     }
                 }
@@ -307,11 +311,11 @@ export component JsonExtractorDialog inherits Rectangle {
 
             // 下半部分：选中字段详情预览面板（Detail Card）
             detail_card := Rectangle {
-                height: 160px;
-                background: #12141c;
-                border-radius: 8px;
+                height: min(160px, dialog.height * 0.24);
+                background: Theme.surface;
+                border-radius: Theme.radius;
                 border-width: 1px;
-                border-color: #2e3347;
+                border-color: Theme.divider;
 
                 VerticalLayout {
                     padding: 10px;
@@ -323,18 +327,21 @@ export component JsonExtractorDialog inherits Rectangle {
                         spacing: 8px;
 
                         Text {
-                            text: "字段详情:";
+                            text: "字段详情";
                             font-size: 12px;
-                            color: #7b829c;
+                            color: Theme.muted;
                             vertical-alignment: center;
                         }
 
-                        Text {
+                        key-label := Text {
                             text: root.current_item.path != "" ? root.current_item.path : "未选择";
+                            min-width: 0px;
+                            overflow: elide;
                             font-size: 13px;
                             font-weight: 700;
-                            color: #4f80ff;
+                            color: Theme.blue;
                             vertical-alignment: center;
+                            Tooltip { text: @markdown("\{root.current_item.path}"); }
                         }
 
                         if root.current_item.value_type != "": Rectangle {
@@ -342,12 +349,12 @@ export component JsonExtractorDialog inherits Rectangle {
                             height: 18px;
                             y: (parent.height - self.height) / 2;
                             border-radius: 3px;
-                            background: #252838;
+                            background: Theme.inset;
 
                             Text {
                                 text: root.current_item.value_type;
                                 font-size: 10px;
-                                color: #9aa1b8;
+                                color: Theme.secondary;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
@@ -374,10 +381,10 @@ export component JsonExtractorDialog inherits Rectangle {
                     Rectangle {
                         horizontal-stretch: 1;
                         vertical-stretch: 1;
-                        background: #0d0e15;
+                        background: Theme.field;
                         border-radius: 5px;
                         border-width: 1px;
-                        border-color: #1f2230;
+                        border-color: Theme.inset;
                         clip: true;
 
                         if root.current_item.formatted_value == "": VerticalLayout {
@@ -385,20 +392,36 @@ export component JsonExtractorDialog inherits Rectangle {
                             Text {
                                 text: "请选择上方列表中的任意行查看完整内容";
                                 font-size: 12px;
-                                color: #585e75;
+                                color: Theme.muted;
                                 horizontal-alignment: center;
                             }
                         }
 
                         if root.current_item.formatted_value != "": ScrollView {
+                            min-height: 0px;
+                            horizontal-scrollbar-policy: always-off;
+                            content-width: self.visible-width;
                             VerticalLayout {
                                 padding: 8px;
+                                padding-right: 18px;
+                                spacing: 6px;
+                                alignment: start;
+                                if key-label.preferred-width > key-label.width: Text {
+                                    text: root.current_item.path;
+                                    color: Theme.blue;
+                                    font-size: 12px;
+                                    min-width: 0px;
+                                    wrap: word-wrap;
+                                    line-height-factor: Theme.line-spacing;
+                                }
                                 Text {
                                     text: root.current_item.formatted_value;
                                     font-size: 12px;
-                                    color: #00d26a;
+                                    color: Theme.positive;
                                     font-family: "monospace";
+                                    min-width: 0px;
                                     wrap: word-wrap;
+                                    line-height-factor: Theme.line-spacing;
                                 }
                             }
                         }
@@ -413,9 +436,9 @@ export component JsonExtractorDialog inherits Rectangle {
 
                 Text {
                     horizontal-stretch: 1;
-                    text: "💡 提示：点击列表任意行可在下方预览面板查看完整内容；「复制完整值」可直接复制格式化数据";
+                    text: "点按任意行可在下方预览完整内容。";
                     font-size: 12px;
-                    color: #7b829c;
+                    color: Theme.muted;
                     vertical-alignment: center;
                 }
 

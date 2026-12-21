@@ -1,13 +1,15 @@
-import { Button, ScrollView } from "std-widgets.slint";
+export { Palette } from "std-widgets.slint";
+import { Button } from "controls.slint";
+import { GlassSurface, Theme, WindowMaterial } from "theme.slint";
+export { WindowMaterial }
 import { PerformancePanel } from "performance.slint";
 export { PerformanceMetric, PerformanceChart, PerformanceAppOption } from "performance.slint";
 export { LogItemData } from "logcat.slint";
 export { LogFilterCompletion } from "log-search.slint";
-import { StatusIndicator } from "status.slint";
+import { Sidebar, Navigation } from "sidebar.slint";
 import { App } from "app_state.slint";
 export { App }
 export { DeviceItemData, FileItemData, AppItemData, ApkInstallItemData, ScrcpyTagData, JsonFieldItemData } from "types.slint";
-import { NavItem } from "widgets.slint";
 import { OverviewTab } from "overview_tab.slint";
 import { ScrcpyTab } from "scrcpy_tab.slint";
 import { FileTab } from "file_tab.slint";
@@ -20,254 +22,139 @@ import { ApkInstallPanel } from "apk-install-panel.slint";
 
 export { ScrcpyParameterInfo } from "scrcpy-parameter-help.slint";
 
+export struct GlassLayout {
+    inset: length,
+    sidebar-width: length,
+    radius: length,
+    trailing: length,
+    top: length,
+    toolbar-width: length,
+    toolbar-height: length,
+}
+
 export component AppWindow inherits Window {
-    title: "Ikaros | Android 设备调试管理平台";
+    in property <bool> unified-titlebar: false;
+    in property <WindowMaterial> material: WindowMaterial.fallback;
+    out property <GlassLayout> glass-layout: {
+        inset: 8px, sidebar-width: 218px, radius: 24px, trailing: 24px,
+        top: 17px, toolbar-width: 196px, toolbar-height: 36px,
+    };
+    title: "Ikaros";
     preferred-width: 1120px;
     preferred-height: 740px;
     min-width: 850px;
     min-height: 550px;
-    background: #191b26;
-    // 状态属性（由 Rust MVI 统一注入）
+    background: root.material == WindowMaterial.fallback ? Theme.canvas : transparent;
 
-    // 投屏相关状态
+    if root.material == WindowMaterial.fallback: Rectangle { background: Theme.backdrop; }
+    if root.material == WindowMaterial.windows-backdrop: Rectangle { background: Theme.window-tint; }
 
-    // 外部 scrcpy 启动参数 (一键启动时由 Rust 读取)
-
-    // 文件管理状态
-
-    // 应用管理状态
-
-    // Logcat 日志状态
-
-    // 意图回调（通知 Rust 后端发往 MVI Store）
-
-    // 文件管理器回调
-
-    // 终端回调
-
-    // 无线调试回调
-
-    // 快捷工具与导出回调
-
-
-    HorizontalLayout {
-
-        // ========== 1. 侧边栏导航区 ==========
-        VerticalLayout {
-            width: 220px;
-            padding: 16px;
-            spacing: 6px;
-
-
-            Text {
-                height: 32px;
-                text: "已连接设备";
-                font-size: 11px;
-                color: #72778f;
-                font-weight: 600;
-                vertical-alignment: center;
-            }
-
-
-            for dev[idx] in App.device_list: Rectangle {
-                height: max(32px, device-name.preferred-height + 12px);
-                border-radius: 6px;
-                background: (App.selected_device_index == idx) ? #2e3348 : transparent;
-                TouchArea {
-                    clicked => {
-                        App.selected_device_index = idx;
-                        App.select_device(idx);
-                    }
-                }
-                HorizontalLayout {
-                    padding-left: 8px;
-                    padding-right: 8px;
-                    spacing: 8px;
-                    Rectangle {
-                        width: 8px;
-                        height: 8px;
-                        border-radius: 4px;
-                        background: #00d26a;
-                        y: (parent.height - self.height) / 2;
-                    }
-                    device-name := Text {
-                        y: (parent.height - self.height) / 2 + 1.5px;
-                        height: self.preferred-height;
-                        min-width: 0px;
-                        preferred-width: 0px;
-                        horizontal-stretch: 1;
-                        text: dev.label;
-                        font-size: 12px;
-                        color: (App.selected_device_index == idx) ? #ffffff : #a0a5b8;
-                        vertical-alignment: center;
-                        wrap: word-wrap;
-                        overflow: clip;
-                    }
-                }
-
-                ContextMenuArea {
-                    Menu {
-                        MenuItem {
-                            title: "复制序列号";
-                            activated => { App.copy_clipboard(dev.serial); }
-                        }
-                    }
-                }
-            }
-
-            Rectangle { height: 6px; }
-
-            Button {
-                text: "复制三项标识";
-                accessible-description: "复制 IMEI1、连接序列号（SN）和蓝牙 MAC 地址";
-                // 点选设备时索引先变化，详情随下一次状态更新到达。
-                enabled: App.device_identifiers_available && App.selected_device_index >= 0
-                    && App.selected_device_index < App.device_list.length
-                    && App.device_list[App.selected_device_index].serial == App.current_serial;
-                clicked => {
-                    App.copy_device_identifiers(App.device_identifiers_text);
-                }
-            }
-
-            Button {
-                text: "🔄 刷新设备列表";
-                clicked => { App.refresh_devices(); }
-            }
-
-            Rectangle { height: 16px; }
-
-
-            ScrollView {
-                min-height: 80px;
-                vertical-stretch: 1;
-                VerticalLayout {
-                    spacing: 6px;
-                    NavItem {
-                        icon: "📊";
-                        title: "设备概览";
-                        active: App.active_tab == 0;
-                        clicked => { App.active_tab = 0; App.switch_tab(0); }
-                    }
-                    NavItem {
-                        glyph: @image-url("icons/scrcpy.svg");
-                        title: "Scrcpy";
-                        active: App.active_tab == 1;
-                        clicked => { App.active_tab = 1; App.switch_tab(1); }
-                    }
-                    NavItem {
-                        icon: "📁";
-                        title: "文件管理器";
-                        active: App.active_tab == 2;
-                        clicked => { App.active_tab = 2; App.switch_tab(2); }
-                    }
-                    NavItem {
-                        icon: "📦";
-                        title: "应用管理";
-                        active: App.active_tab == 3;
-                        clicked => { App.active_tab = 3; App.switch_tab(3); }
-                    }
-                    NavItem {
-                        icon: "📜";
-                        title: "Logcat";
-                        active: App.active_tab == 4;
-                        clicked => { App.active_tab = 4; App.switch_tab(4); }
-                    }
-                    NavItem {
-                        icon: "💻";
-                        title: "ADB 终端";
-                        active: App.active_tab == 5;
-                        clicked => { App.active_tab = 5; App.switch_tab(5); }
-                    }
-                    NavItem {
-                        icon: "📈";
-                        title: "性能监控";
-                        active: App.active_tab == 6;
-                        clicked => { App.active_tab = 6; App.switch_tab(6); }
-                    }
-                    NavItem {
-                        icon: "⚙️";
-                        title: "设置";
-                        active: App.active_tab == 7;
-                        clicked => { App.active_tab = 7; App.switch_tab(7); }
-                    }
-                }
-            }
-
-
-            StatusIndicator {
-                message: App.status_message;
-                busy: App.is_busy;
-            }
-        }
-
-        Rectangle { width: 1px; background: #252838; }
-
-
-        // ========== 2. 主内容展示区 ==========
-        VerticalLayout {
-            padding: 20px;
-            spacing: 16px;
-
-
-            HorizontalLayout {
-                spacing: 16px;
-                Text {
-                    text: App.device_model;
-                    font-size: 20px;
-                    font-weight: 700;
-                    color: #ffffff;
-                    vertical-alignment: center;
-                }
-                Text {
-                    text: "[" + App.current_serial + "]";
-                    font-size: 13px;
-                    color: #636882;
-                    vertical-alignment: center;
-                }
-                Rectangle { }
-            }
-
-            Rectangle { height: 1px; background: #252838; }
-
-
-            if App.active_tab == 6: PerformancePanel {
-                has_device: App.device_list.length > 0;
-                running: App.performance_running;
-                has_error: App.performance_has_error;
-                message: App.performance_message;
-                sample_status: App.performance_sample_status;
-                app_options: App.performance_app_options;
-                selected_index: App.performance_selected_index;
-                package: App.performance_package;
-                package_label: App.performance_package_label;
-                app_status: App.performance_app_status;
-                device_metrics: App.performance_device_metrics;
-                app_metrics: App.performance_app_metrics;
-                charts: App.performance_charts;
-                can_export: App.performance_can_export;
-                toggle => { App.toggle_performance(); }
-                filter_apps(options, query) => { App.filter_performance_apps(options, query) }
-                select_package(package) => { App.select_performance_package(package); }
-                export_csv => { App.export_performance_csv(); }
-            }
-
-            if App.active_tab == 0: OverviewTab { }
-
-            if App.active_tab == 1: ScrcpyTab { }
-
-            if App.active_tab == 2: FileTab { }
-
-            if App.active_tab == 3: AppsTab { }
-
-            if App.active_tab == 4: LogcatTab { }
-
-            if App.active_tab == 5: TerminalTab { }
-
-            if App.active_tab == 7: SettingsTab { }
-        }
-
-
+    sidebar := Sidebar {
+        x: root.glass-layout.inset;
+        y: root.glass-layout.inset;
+        width: root.glass-layout.sidebar-width;
+        height: parent.height - 2 * self.y;
+        border-radius: root.glass-layout.radius;
+        unified-titlebar: root.unified-titlebar;
+        material: root.material;
     }
+
+    VerticalLayout {
+        x: sidebar.x + sidebar.width + 24px;
+        y: root.glass-layout.top;
+        width: parent.width - self.x - root.glass-layout.trailing;
+        height: parent.height - self.y - 20px;
+        spacing: 17px;
+
+        HorizontalLayout {
+            height: root.glass-layout.toolbar-height;
+            Text {
+                text: Navigation.titles[App.active_tab];
+                color: Theme.ink;
+                font-size: 24px;
+                font-weight: 700;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+
+            GlassSurface {
+                width: root.glass-layout.toolbar-width;
+                border-radius: self.height / 2;
+                material: root.material;
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 3px;
+                    spacing: 8px;
+                    Image {
+                        width: 16px;
+                        height: 17px;
+                        y: (parent.height - self.height) / 2;
+                        source: @image-url("icons/phone.svg");
+                        colorize: Theme.secondary;
+                    }
+                    Text {
+                        text: App.current_serial == "未连接" ? "未连接设备"
+                            : App.device_list[App.selected_device_index].label;
+                        font-size: 13px;
+                        font-weight: 500;
+                        max-lines: 2;
+                        wrap: word-wrap;
+                        color: Theme.ink;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        min-width: 0px;
+                        horizontal-stretch: 1;
+                        Tooltip { text: @markdown("\{parent.text}"); }
+                    }
+                    Rectangle {
+                        width: 1px;
+                        height: 16px;
+                        y: (parent.height - self.height) / 2;
+                        background: Theme.edge;
+                    }
+                    Button {
+                        width: 30px;
+                        height: 30px;
+                        y: (parent.height - self.height) / 2;
+                        flat: true;
+                        glyph: @image-url("icons/refresh.svg");
+                        accessible-label: "刷新设备列表";
+                        clicked => { App.refresh_devices(); }
+                        Tooltip { text: @markdown("刷新设备列表"); }
+                    }
+                }
+            }
+        }
+
+        if App.active_tab == 6: PerformancePanel {
+            has_device: App.device_list.length > 0;
+            running: App.performance_running;
+            has_error: App.performance_has_error;
+            message: App.performance_message;
+            sample_status: App.performance_sample_status;
+            app_options: App.performance_app_options;
+            selected_index: App.performance_selected_index;
+            package: App.performance_package;
+            package_label: App.performance_package_label;
+            app_status: App.performance_app_status;
+            device_metrics: App.performance_device_metrics;
+            app_metrics: App.performance_app_metrics;
+            charts: App.performance_charts;
+            can_export: App.performance_can_export;
+            toggle => { App.toggle_performance(); }
+            filter_apps(options, query) => { App.filter_performance_apps(options, query) }
+            select_package(package) => { App.select_performance_package(package); }
+            export_csv => { App.export_performance_csv(); }
+        }
+        if App.active_tab == 0: OverviewTab { }
+        if App.active_tab == 1: ScrcpyTab { }
+        if App.active_tab == 2: FileTab { }
+        if App.active_tab == 3: AppsTab { }
+        if App.active_tab == 4: LogcatTab { }
+        if App.active_tab == 5: TerminalTab { }
+        if App.active_tab == 7: SettingsTab { }
+    }
+
     if App.apk_install_visible: ApkInstallPanel {
         x: parent.width - self.width - 24px;
         y: parent.height - self.height - 24px;
@@ -275,59 +162,41 @@ export component AppWindow inherits Window {
         height: min(400px, parent.height - 48px);
     }
 
-
-    // 当用户将 APK / APKM 文件拖入窗口时展现的全屏反馈覆盖层
     if App.apk_drag_hover: Rectangle {
-        width: 100%;
-        height: 100%;
-        background: #0f121df0;
-        border-width: 3px;
-        border-color: #4f80ff;
-        border-radius: 8px;
-
-        VerticalLayout {
-            alignment: center;
-            spacing: 16px;
-
-            Text {
-                text: "📦";
-                font-size: 64px;
-                horizontal-alignment: center;
-            }
-
-            Text {
-                text: (App.current_serial != "未连接") ? "释放鼠标以自动安装 APK / APKM" : "⚠️ 未检测到有效设备";
-                font-size: 24px;
-                font-weight: 700;
-                color: #ffffff;
-                horizontal-alignment: center;
-            }
-
-            Text {
-                text: (App.current_serial != "未连接") ?
-                    ("目标设备: " + App.device_model + " (" + App.current_serial + ")") :
-                    "请先连接并选择一台 Android 设备";
-                font-size: 14px;
-                color: (App.current_serial != "未连接") ? #8a90a6 : #ff6b6b;
-                horizontal-alignment: center;
-            }
-
-            Rectangle {
-                width: 240px;
-                height: 36px;
-                background: #25283a;
-                border-radius: 18px;
-                border-width: 1px;
-                border-color: #4f80ff;
-                HorizontalLayout {
-                    alignment: center;
-                    Text {
-                        text: "⚡ 极速 ADB Sync 推送 + 静默安装";
-                        font-size: 12px;
-                        color: #4f80ff;
-                        vertical-alignment: center;
-                        horizontal-alignment: center;
-                    }
+        background: Theme.scrim;
+        Rectangle {
+            width: min(parent.width - 48px, 480px);
+            height: 210px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            border-radius: 26px;
+            background: Theme.surface;
+            border-width: 2px;
+            border-color: Theme.blue;
+            VerticalLayout {
+                alignment: center;
+                padding: 18px;
+                spacing: 14px;
+                Image {
+                    height: 54px;
+                    source: @image-url("icons/package.svg");
+                    image-fit: contain;
+                    colorize: Theme.blue;
+                }
+                Text {
+                    text: App.current_serial != "未连接" ? "松开以安装 APK 或 APKM" : "未检测到设备";
+                    font-size: 21px;
+                    font-weight: 700;
+                    color: Theme.ink;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: App.current_serial != "未连接" ? App.device_model + " · " + App.current_serial : "请先连接并选择一台 Android 设备";
+                    font-size: 14px;
+                    color: Theme.secondary;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                    line-height-factor: Theme.line-spacing;
                 }
             }
         }

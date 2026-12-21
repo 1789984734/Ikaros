@@ -1,4 +1,6 @@
-import { Button, ListView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Button } from "controls.slint";
+import { ListView } from "std-widgets.slint";
 
 export struct ScrcpyParameterInfo {
     example: string,
@@ -21,10 +23,10 @@ export component ScrcpyParameterHelp inherits Rectangle {
     preferred-height: root.expanded ? 320px : 48px;
     max-height: root.expanded ? 360px : 48px;
     vertical-stretch: root.expanded ? 1 : 0;
-    border-radius: 8px;
+    border-radius: Theme.radius;
     border-width: 1px;
-    border-color: #313548;
-    background: #202432;
+    border-color: Theme.edge;
+    background: Theme.surface;
 
     VerticalLayout {
         padding: 8px;
@@ -41,7 +43,7 @@ export component ScrcpyParameterHelp inherits Rectangle {
                 min-width: 0px;
                 text: "scrcpy " + root.version + " 官方文档";
                 font-size: 11px;
-                color: #8b92b0;
+                color: Theme.secondary;
                 vertical-alignment: center;
                 overflow: elide;
             }
@@ -51,34 +53,38 @@ export component ScrcpyParameterHelp inherits Rectangle {
         if root.expanded: Text {
             text: "点击参数示例可复制，参数值可按需修改；-Sw 等同于 -S -w。";
             font-size: 11px;
-            color: #8b92b0;
+            color: Theme.secondary;
             wrap: word-wrap;
         }
 
         if root.expanded: Rectangle {
             height: 22px;
             Text {
-                x: 10px;
+                x: 12px;
                 width: root.example-width;
                 height: parent.height;
+                vertical-alignment: center;
                 text: "参数示例";
-                color: #8b92b0;
+                color: Theme.secondary;
                 font-size: 12px;
             }
             Text {
-                x: root.example-width + 22px;
+                x: root.example-width + 24px;
                 width: max(0px, parent.width - root.example-width - 92px);
                 height: parent.height;
+                vertical-alignment: center;
                 text: "作用";
-                color: #8b92b0;
+                color: Theme.secondary;
                 font-size: 12px;
             }
             Text {
-                x: parent.width - 58px;
+                x: parent.width - 68px;
+                horizontal-alignment: center;
                 width: 48px;
                 height: parent.height;
+                vertical-alignment: center;
                 text: "来源";
-                color: #8b92b0;
+                color: Theme.secondary;
                 font-size: 12px;
             }
         }
@@ -86,12 +92,15 @@ export component ScrcpyParameterHelp inherits Rectangle {
         if root.expanded: ListView {
             min-height: 32px;
             horizontal-stretch: 1;
+            horizontal-scrollbar-policy: always-off;
+            content-width: self.visible-width;
 
             for parameter[index] in root.parameters: Rectangle {
                 height: max(56px, max(example-column.preferred-height, description.preferred-height) + 20px);
 
                 HorizontalLayout {
                     padding: 10px;
+                    padding-right: 18px;
                     spacing: 12px;
 
                     example-column := VerticalLayout {
@@ -101,7 +110,7 @@ export component ScrcpyParameterHelp inherits Rectangle {
                         Text {
                             text: parameter.example;
                             font-size: 12px;
-                            color: copy-touch.has-hover ? #ffffff : #a9c4ff;
+                            color: copy-touch.has-hover ? Theme.ink : Theme.blue;
                             wrap: word-wrap;
                             accessible-role: button;
                             accessible-action-default => { root.copy(parameter.example); }
@@ -113,8 +122,9 @@ export component ScrcpyParameterHelp inherits Rectangle {
                         }
                         if parameter.aliases != "": Text {
                             text: parameter.aliases;
+                            wrap: word-wrap;
                             font-size: 11px;
-                            color: #737d99;
+                            color: Theme.muted;
                         }
                     }
 
@@ -123,23 +133,29 @@ export component ScrcpyParameterHelp inherits Rectangle {
                         preferred-width: 0px;
                         horizontal-stretch: 1;
                         text: parameter.description;
+                        line-height-factor: Theme.line-spacing;
                         font-size: 12px;
-                        color: #b4bdd2;
+                        color: Theme.secondary;
                         wrap: word-wrap;
                         vertical-alignment: center;
                     }
 
-                    Button {
+                    Rectangle {
                         width: 48px;
-                        text: "文档";
-                        clicked => { root.open-documentation(index); }
+                        Button {
+                            width: parent.width;
+                            height: 28px;
+                            y: (parent.height - self.height) / 2;
+                            text: "文档";
+                            clicked => { root.open-documentation(index); }
+                        }
                     }
                 }
 
                 Rectangle {
                     y: parent.height - self.height;
                     height: 1px;
-                    background: #2c3245;
+                    background: Theme.divider;
                 }
             }
         }

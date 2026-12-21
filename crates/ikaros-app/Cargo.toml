@@ -1,6 +1,6 @@
 [package]
 name = "ikaros-app"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 
 [[bin]]
@@ -35,17 +35,27 @@ anyhow = { workspace = true }
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 slint = { workspace = true, features = ["renderer-femtovg"] }
 
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+i-slint-backend-winit = { version = "=1.18.1", default-features = false, features = ["muda"] }
+raw-window-handle = "0.6"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Graphics_Dwm",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Controls",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 slint = { workspace = true, features = ["renderer-femtovg-wgpu"] }
-i-slint-backend-winit = { version = "=1.18.1", default-features = false, features = ["muda"] }
 muda = { version = "0.19.3", default-features = false }
 objc2 = { version = "0.6", default-features = false, features = ["std"] }
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSView", "NSWindow", "objc2-quartz-core"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSView", "NSWindow", "NSColor", "NSGraphics", "NSGlassEffectView", "NSToolbar", "objc2-core-foundation", "objc2-quartz-core"] }
 objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFArray", "CFDictionary", "CFNumber", "CFString"] }
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGColorSpace", "CGWindow"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "CALayer", "CAMetalLayer", "objc2-core-graphics"] }
-raw-window-handle = "0.6"
 
 [build-dependencies]
 slint-build = { workspace = true }

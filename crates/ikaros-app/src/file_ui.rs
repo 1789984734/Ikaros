@@ -103,6 +103,17 @@ fn bind_upload(ui: &AppWindow, tx: UnboundedSender<AppIntent>) {
     });
 }
 
+fn upload_dialog_title(directory: &str, folders: bool) -> String {
+    let kind = if folders { "文件夹" } else { "文件" };
+    // NSOpenPanel 会按消息的整行宽度扩展窗口。只缩短标题，上传仍使用原始路径。
+    let path = directory.replace(char::is_control, " ");
+    let target = match path.char_indices().rev().nth(31) {
+        Some((start, _)) if start > 0 => format!("…{}", &path[start..]),
+        _ => path,
+    };
+    format!("选择要上传的{kind}（可多选） · 目标 {target}")
+}
+
 fn pick_upload_paths(
     handle: slint::Weak<AppWindow>,
     tx: UnboundedSender<AppIntent>,
@@ -112,13 +123,8 @@ fn pick_upload_paths(
     let Some(ui) = handle.upgrade() else { return };
     let serial = ui.global::<App>().get_current_serial();
     let _ = slint::spawn_local(async move {
-        let kind = if folders {
-            "文件夹"
-        } else {
-            "文件（可多选）"
-        };
         let dialog =
-            rfd::AsyncFileDialog::new().set_title(format!("选择要上传到 {directory} 的{kind}"));
+            rfd::AsyncFileDialog::new().set_title(upload_dialog_title(&directory, folders));
         let paths = if folders {
             dialog.pick_folders().await
         } else {
@@ -274,6 +280,17 @@ mod tests {
             created_time: None,
             modified_time: mtime,
         }
+    }
+
+    #[test]
+    fn upload_title_keeps_action_and_destination_visible_for_deep_paths() {
+        let short = upload_dialog_title("/sdcard/Download", false);
+        assert_eq!(short, "选择要上传的文件（可多选） · 目标 /sdcard/Download");
+        let path = format!("/sdcard/{}资料/测试\n目录", "长路径/".repeat(250));
+        let long = upload_dialog_title(&path, true);
+        assert!(long.starts_with("选择要上传的文件夹（可多选） · 目标 …"));
+        assert!(long.ends_with("资料/测试 目录"));
+        assert!(long.chars().count() <= 54);
     }
 
     #[test]

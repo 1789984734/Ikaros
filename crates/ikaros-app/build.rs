@@ -1,3 +1,4 @@
 fn main() {
-    slint_build::compile("ui/appwindow.slint").expect("Slint 界面编译失败");
+    let config = slint_build::CompilerConfiguration::new().with_style("cupertino".into());
+    slint_build::compile_with_config("ui/appwindow.slint", config).expect("Slint 界面编译失败");
 }

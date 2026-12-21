@@ -1,6 +1,7 @@
-import { Button, LineEdit } from "std-widgets.slint";
 import { App } from "app_state.slint";
-import { CopyText, InfoCard } from "widgets.slint";
+import { Button, LineEdit } from "controls.slint";
+import { Theme, PageScroll, Surface, Heading, Caption } from "theme.slint";
+import { DeviceSummary, DeviceDetails } from "device-summary.slint";
 
 component WirelessHistoryItem inherits Rectangle {
     in property <string> address;
@@ -8,9 +9,9 @@ component WirelessHistoryItem inherits Rectangle {
     height: 24px;
     horizontal-stretch: 0;
     border-radius: 10px;
-    background: #232737;
+    background: Theme.control;
     border-width: 1px;
-    border-color: #31374d;
+    border-color: Theme.divider;
 
     HorizontalLayout {
         padding-left: 10px;
@@ -26,7 +27,7 @@ component WirelessHistoryItem inherits Rectangle {
             address-label := Text {
                 text: root.address;
                 font-size: 11px;
-                color: #9aa3c0;
+                color: Theme.secondary;
                 vertical-alignment: center;
                 accessible-role: none;
             }
@@ -53,7 +54,7 @@ component WirelessHistoryItem inherits Rectangle {
 
             Rectangle {
                 border-radius: 10px;
-                background: remove-touch.has-hover || remove-button.has-focus ? #593342 : transparent;
+                background: remove-touch.has-hover || remove-button.has-focus ? Theme.danger.with-alpha(0.12) : transparent;
 
                 Image {
                     width: 12px;
@@ -61,7 +62,7 @@ component WirelessHistoryItem inherits Rectangle {
                     x: (parent.width - self.width) / 2;
                     y: (parent.height - self.height) / 2;
                     source: @image-url("icons/close.svg");
-                    colorize: remove-touch.has-hover || remove-button.has-focus ? #ff9292 : #a0a5b8;
+                    colorize: remove-touch.has-hover || remove-button.has-focus ? Theme.danger : Theme.muted;
                     accessible-role: none;
                 }
             }
@@ -74,239 +75,96 @@ component WirelessHistoryItem inherits Rectangle {
     }
 }
 
-export component OverviewTab inherits VerticalLayout {
-    spacing: 16px;
-
-    Text {
-        text: "系统与硬件参数概览";
-        font-size: 15px;
-        font-weight: 600;
-        color: #ffffff;
-    }
-
-    GridLayout {
-        spacing: 14px;
-        Row {
-            InfoCard {
-                title: "设备品牌 / 厂商";
-                value: App.device_brand;
-                clicked => { App.copy_clipboard(self.value); }
+component WirelessPanel inherits Surface {
+    height: form.preferred-height;
+    form := VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 8px;
+            LineEdit {
+                glyph: @image-url("icons/wifi.svg");
+                text <=> App.wireless_address;
+                placeholder-text: "IP 地址和端口，如 192.168.1.8:5555";
+                accepted => { if !App.is_busy { App.wireless_connect(App.wireless_address); } }
             }
-            InfoCard {
-                title: "设备营销型号";
-                value: App.device_model;
-                clicked => { App.copy_clipboard(self.value); }
+            Button {
+                text: "连接";
+                primary: true;
+                enabled: !App.is_busy;
+                clicked => { App.wireless_connect(App.wireless_address); }
             }
-            InfoCard {
-                title: "Android 系统版本";
-                value: App.device_android_version;
-                clicked => { App.copy_clipboard(self.value); }
+            Button {
+                text: "断开";
+                enabled: !App.is_busy && App.wireless_address != "";
+                clicked => { App.wireless_disconnect(App.wireless_address); }
             }
-        }
-        Row {
-            InfoCard {
-                title: "SDK API 级别";
-                value: App.device_sdk;
-                clicked => { App.copy_clipboard(self.value); }
-            }
-            InfoCard {
-                title: "屏幕物理分辨率";
-                value: App.device_resolution;
-                clicked => { App.copy_clipboard(self.value); }
-            }
-            InfoCard {
-                title: "当前剩余电量";
-                value: App.device_battery;
-                clicked => { App.copy_clipboard(self.value); }
+            if App.current_serial != "未连接": Button {
+                text: "切换到无线模式";
+                enabled: !App.is_busy;
+                clicked => { App.enable_wireless_mode(); }
             }
         }
-        Row {
-            InfoCard {
-                title: "CPU 处理器架构";
-                value: App.device_abi;
-                clicked => { App.copy_clipboard(self.value); }
-            }
-            InfoCard {
-                title: "连接序列号";
-                value: App.current_serial;
-                clicked => { App.copy_clipboard(self.value); }
-            }
-            imei-card := InfoCard {
-                title: "设备识别码 (IMEI)";
-                value: App.device_imei;
-                show_value: App.device_imei2 == "";
-                compact: !self.show_value;
-                clicked => { App.copy_clipboard(self.value); }
 
-                if !imei-card.show_value: VerticalLayout {
-                    for entry in [{label: "IMEI1", value: App.device_imei}, {label: "IMEI2", value: App.device_imei2}]: CopyText {
-                        text: entry.label + " " + entry.value;
-                        enabled: entry.value != "未知";
-                        idle_color: self.enabled ? #a9c4ff : #8a90a6;
-                        font-size: 13px;
-                        font-weight: 600;
-                        wrap: word-wrap;
-                        overflow: clip;
-                        min-width: 0px;
-                        accessible-role: button;
-                        accessible-enabled: self.enabled;
-                        accessible-label: "复制 " + self.text;
-                        accessible-action-default => {
-                            if self.enabled { self.copy(); }
-                        }
-                        copy => { App.copy_clipboard(entry.value); }
+        if App.wireless_history.length > 0: HorizontalLayout {
+            spacing: 6px;
+
+            Text {
+                text: "最近连接";
+                font-size: 11px;
+                color: Theme.muted;
+                vertical-alignment: center;
+            }
+
+            Flickable {
+                private property <length> scroll-end: min(0px, self.width - self.content-width);
+
+                min-width: 0px;
+                preferred-width: 0px;
+                horizontal-stretch: 1;
+                height: 24px;
+                mouse-drag-pan-enabled: true;
+                content-width: history-row.preferred-width;
+                content-height: self.height;
+                changed scroll-end => { self.content-x = max(self.scroll-end, self.content-x); }
+
+                history-row := HorizontalLayout {
+                    width: self.preferred-width;
+                    height: parent.height;
+                    spacing: 6px;
+
+                    for entry in App.wireless_history: WirelessHistoryItem {
+                        address: entry;
                     }
                 }
             }
         }
-        Row {
-            InfoCard {
-                title: "Wi-Fi IP 地址";
-                value: App.device_wifi_ip;
-                clicked => { App.copy_clipboard(self.value); }
-            }
-            InfoCard {
-                title: "Wi-Fi MAC 地址";
-                value: App.device_wifi_mac;
-                clicked => { App.copy_clipboard(self.value); }
-            }
-            InfoCard {
-                title: "蓝牙 MAC 地址";
-                value: App.device_bluetooth_mac;
-                clicked => { App.copy_clipboard(self.value); }
-            }
-        }
-        Row {
-            InfoCard {
-                colspan: 3;
-                title: "系统内部版本号";
-                value: App.device_build_number;
-                multiline: true;
-                clicked => { App.copy_clipboard(self.value); }
-            }
-        }
-    }
 
-    Text {
-        text: "快捷操作";
-        font-size: 15px;
-        font-weight: 600;
-        color: #ffffff;
-    }
-
-    HorizontalLayout {
-        spacing: 10px;
-
-        Button {
-            text: "📷 截取屏幕";
-            enabled: App.current_serial != "未连接";
-            clicked => { App.capture_screenshot(); }
-        }
-
-        Button {
-            text: App.is_screen_recording ? (App.is_screen_recording_stopping ? "正在停止..." : "⏹ 停止录屏") : "🎥 开始录屏";
-            enabled: App.is_screen_recording ? !App.is_screen_recording_stopping : App.current_serial != "未连接" && !App.is_busy;
-            clicked => {
-                if App.is_screen_recording {
-                    App.stop_screen_recording();
-                } else {
-                    App.start_screen_recording();
-                }
-            }
-        }
-
-        Button {
-            text: "🐞 生成 Bug 报告";
-            enabled: App.current_serial != "未连接" && !App.is_busy;
-            clicked => { App.capture_bugreport(); }
-        }
-
-        Rectangle { }
-    }
-
-    Text {
-        text: "产物保存到 ~/Downloads/Ikaros/ · 无线调试需设备与电脑在同一网络";
-        font-size: 11px;
-        color: #72778f;
-    }
-
-    Text {
-        text: "无线调试";
-        font-size: 15px;
-        font-weight: 600;
-        color: #ffffff;
-    }
-
-    HorizontalLayout {
-        spacing: 10px;
-
-        LineEdit {
-            horizontal-stretch: 1;
+        Caption {
+            text: App.current_serial != "未连接"
+                ? "请确保设备与电脑在同一网络。切换到无线模式会重启设备的 ADB 服务，并自动连接 Wi-Fi 地址的 5555 端口。"
+                : "请确保设备与电脑在同一网络，并使用设备上显示的无线调试地址。";
             min-width: 0px;
-            preferred-width: 0px;
-            text <=> App.wireless_address;
-            placeholder-text: "输入无线设备地址，例如 192.168.1.8:5555";
-            accepted => { App.wireless_connect(App.wireless_address); }
-        }
-
-        Button {
-            text: "🔗 连接";
-            enabled: !App.is_busy;
-            clicked => { App.wireless_connect(App.wireless_address); }
-        }
-
-        Button {
-            text: "✂️ 断开";
-            enabled: !App.is_busy && App.wireless_address != "";
-            clicked => { App.wireless_disconnect(App.wireless_address); }
-        }
-
-        Button {
-            text: "📡 一键切换无线模式";
-            enabled: App.current_serial != "未连接" && !App.is_busy;
-            clicked => { App.enable_wireless_mode(); }
         }
     }
+}
 
-    Text {
-        text: "一键切换会把当前 USB 设备重启到 TCP 模式并自动回连 Wi-Fi IP:5555，之后即可拔掉数据线";
-        font-size: 11px;
-        color: #72778f;
-    }
-
-    if App.wireless_history.length > 0: HorizontalLayout {
-        spacing: 6px;
-
-        Text {
-            text: "最近连接:";
-            font-size: 11px;
-            color: #72778f;
-            vertical-alignment: center;
+export component OverviewTab inherits PageScroll {
+    spacing: 19px;
+    DeviceSummary {}
+    if App.current_serial != "未连接": VerticalLayout {
+        spacing: 9px;
+        HorizontalLayout {
+            Heading { text: "设备信息"; }
+            Rectangle {}
+            Caption { text: "点按数值即可复制"; }
+            Rectangle { width: 12px; }
         }
-
-        Flickable {
-            private property <length> scroll-end: min(0px, self.width - self.content-width);
-
-            min-width: 0px;
-            preferred-width: 0px;
-            horizontal-stretch: 1;
-            height: 24px;
-            mouse-drag-pan-enabled: true;
-            content-width: history-row.preferred-width;
-            content-height: self.height;
-            changed scroll-end => { self.content-x = max(self.scroll-end, self.content-x); }
-
-            history-row := HorizontalLayout {
-                width: self.preferred-width;
-                height: parent.height;
-                spacing: 6px;
-
-                for entry in App.wireless_history: WirelessHistoryItem {
-                    address: entry;
-                }
-            }
-        }
+        DeviceDetails {}
     }
-
-    Rectangle { }
+    VerticalLayout {
+        spacing: 9px;
+        Heading { text: "无线调试"; }
+        WirelessPanel {}
+    }
 }

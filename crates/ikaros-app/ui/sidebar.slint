@@ -1,0 +1,209 @@
+import { ScrollView } from "std-widgets.slint";
+import { App } from "app_state.slint";
+import { Button } from "controls.slint";
+import { GlassSurface, Theme } from "theme.slint";
+import { StatusIndicator } from "status.slint";
+
+export global Navigation {
+    out property <[string]> titles: ["设备概览", "Scrcpy 投屏", "文件管理器", "应用管理", "Logcat", "ADB 终端", "性能监控", "设置"];
+    out property <[image]> symbols: [
+        @image-url("icons/overview.svg"), @image-url("icons/display.svg"),
+        @image-url("icons/folder.svg"), @image-url("icons/apps.svg"),
+        @image-url("icons/logs.svg"), @image-url("icons/terminal.svg"),
+        @image-url("icons/pulse.svg"), @image-url("icons/settings.svg"),
+    ];
+}
+
+component NavItem inherits Button {
+    in property <int> tab;
+    flat: true;
+    accessible-label: Navigation.titles[root.tab];
+    accessible-checkable: true;
+    accessible-checked: App.active_tab == root.tab;
+    clicked => { App.active_tab = root.tab; App.switch_tab(root.tab); }
+
+    Rectangle {
+        border-radius: self.height / 2;
+        background: root.accessible-checked ? Theme.selection : transparent;
+        animate background { duration: 160ms; easing: ease-out; }
+        HorizontalLayout {
+            padding-left: 13px;
+            spacing: 11px;
+            Image {
+                width: 18px;
+                height: 18px;
+                y: (parent.height - self.height) / 2;
+                source: Navigation.symbols[root.tab];
+                colorize: Theme.blue;
+            }
+            Text {
+                text: Navigation.titles[root.tab];
+                color: root.accessible-checked ? Theme.blue : Theme.ink;
+                font-weight: root.accessible-checked ? 600 : 400;
+                font-size: 14px;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+component GroupLabel inherits Rectangle {
+    in property <string> text;
+    Text {
+        x: 12px;
+        height: 100%;
+        text: root.text;
+        color: Theme.muted;
+        font-weight: 600;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+}
+
+component DeviceList inherits VerticalLayout {
+    out property <length> row-height: 42px;
+    spacing: 3px;
+    if App.device_list.length == 0: Text {
+        text: "尚未连接设备";
+        color: Theme.muted;
+        height: 36px;
+        font-size: 13px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    for dev[idx] in App.device_list: Button {
+        height: root.row-height;
+        flat: true;
+        accessible-label: dev.label + " " + dev.serial;
+        accessible-checkable: true;
+        accessible-checked: App.selected_device_index == idx;
+        clicked => { App.selected_device_index = idx; App.select_device(idx); }
+
+        Rectangle {
+            border-radius: 13px;
+            background: App.selected_device_index == idx ? Theme.control : transparent;
+            HorizontalLayout {
+                padding-left: 11px;
+                padding-right: 14px;
+                spacing: 11px;
+                Image {
+                    width: 18px;
+                    height: 20px;
+                    y: (parent.height - self.height) / 2;
+                    source: @image-url("icons/phone.svg");
+                    colorize: App.selected_device_index == idx ? Theme.blue : Theme.secondary;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    min-width: 0px;
+                    Text {
+                        text: dev.label;
+                        color: Theme.ink;
+                        font-weight: 600;
+                        font-size: 13px;
+                        min-width: 0px;
+                        overflow: elide;
+                    }
+                    if dev.label != dev.serial: Text {
+                        text: dev.serial;
+                        color: Theme.muted;
+                        font-size: 11px;
+                        min-width: 0px;
+                        overflow: elide;
+                    }
+                }
+                Rectangle {
+                    width: 7px;
+                    height: 7px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 4px;
+                    background: dev.online ? #30c667 : Theme.warning;
+                }
+            }
+        }
+        Tooltip { text: @markdown("\{dev.label} · \{dev.serial}"); }
+        ContextMenuArea {
+            Menu {
+                MenuItem {
+                    title: "复制序列号";
+                    activated => { App.copy_clipboard(dev.serial); }
+                }
+            }
+        }
+    }
+}
+
+// 保留完整的设备行，避免下一台设备的名称被复制按钮截断。
+component DevicePicker inherits Rectangle {
+    in property <bool> compact;
+    private property <length> button-height: root.compact ? 28px : 32px;
+    private property <length> button-space: App.device_list.length > 0 ? root.button-height + 2px : 0px;
+    private property <length> stride: devices.row-height + devices.spacing;
+    private property <length> list-inset: 2 * Theme.scroll-inset - devices.spacing;
+    min-height: min(self.preferred-height, root.stride + root.list-inset + root.button-space);
+    preferred-height: devices.preferred-height + 2 * Theme.scroll-inset + root.button-space;
+    max-height: self.preferred-height;
+    vertical-stretch: 0;
+
+    device-scroll := ScrollView {
+        private property <length> room: parent.height - root.button-space;
+        y: 0px;
+        width: parent.width;
+        height: App.device_list.length == 0 ? self.room :
+            floor((self.room - root.list-inset) / root.stride) * root.stride + root.list-inset;
+        horizontal-scrollbar-policy: always-off;
+        content-width: self.visible-width;
+        content-height: devices.preferred-height;
+        devices := DeviceList {}
+    }
+
+    if App.device_list.length > 0: Button {
+        y: device-scroll.height + 2px;
+        width: parent.width;
+        height: root.button-height;
+        text: "复制三项标识";
+        font-size: 12px;
+        glyph: @image-url("icons/copy.svg");
+        icon-size: 14px;
+        flat: true;
+        accessible-description: "复制 IMEI1、连接序列号（SN）和蓝牙 MAC 地址";
+        enabled: App.device_identifiers_available && App.selected_device_index >= 0
+            && App.selected_device_index < App.device_list.length
+            && App.device_list[App.selected_device_index].serial == App.current_serial;
+        clicked => { App.copy_device_identifiers(App.device_identifiers_text); }
+    }
+}
+
+export component Sidebar inherits GlassSurface {
+    in property <bool> unified-titlebar;
+    private property <bool> compact: root.height < 650px;
+    private property <length> row-height: compact ? 30px : 36px;
+    private property <length> label-height: compact ? 20px : 27px;
+
+    VerticalLayout {
+        padding: 10px;
+        padding-top: root.unified-titlebar ? 36px : 18px;
+        spacing: root.compact && App.device_list.length > 0 ? 1px : 2px;
+        GroupLabel { text: "设备"; height: root.label-height; }
+
+        DevicePicker { compact: root.compact; }
+
+        Rectangle { height: root.compact ? 2px : 8px; }
+        GroupLabel { text: "工作区"; height: root.label-height; }
+        for tab in [0, 1, 2, 3]: NavItem { tab: tab; height: root.row-height; }
+        Rectangle { height: root.compact ? 2px : 8px; }
+        GroupLabel { text: "调试"; height: root.label-height; }
+        for tab in [4, 5, 6]: NavItem { tab: tab; height: root.row-height; }
+
+        Rectangle { vertical-stretch: 1; }
+        NavItem { tab: 7; height: root.row-height; }
+        Rectangle { height: 1px; background: Theme.divider; }
+        StatusIndicator {
+            message: App.status_message;
+            busy: App.is_busy;
+            height-limit: root.compact ? 45px : 120px;
+        }
+    }
+}

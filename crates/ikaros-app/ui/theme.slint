@@ -1,0 +1,110 @@
+import { Palette, ScrollView } from "std-widgets.slint";
+
+export enum WindowMaterial { fallback, liquid-glass, windows-backdrop }
+
+// 绑定系统主题。无外观信息的后端沿用 Ikaros 的深色模式。
+export global Theme {
+    out property <bool> dark: Palette.color-scheme != ColorScheme.light;
+    out property <color> canvas: dark ? #1c1d21 : #f4f6fa;
+    out property <color> surface: dark ? #292a30 : #ffffff;
+    out property <color> inset: dark ? #212228 : #f1f3f7;
+    out property <color> field: dark ? #191a20 : #ffffff;
+    out property <color> control: dark ? #ffffff16 : #1729450d;
+    out property <color> hover: dark ? #ffffff1c : #10295a12;
+    out property <color> pressed: dark ? #ffffff2b : #10295a22;
+    out property <color> divider: dark ? #ffffff18 : #132a5017;
+    out property <color> edge: dark ? #ffffff2e : #172a4e30;
+    out property <color> ink: dark ? #f6f7fa : #191d25;
+    out property <color> secondary: dark ? #c5c9d3 : #485363;
+    out property <color> muted: dark ? #a2a9b6 : #626d7e;
+    out property <color> disabled: dark ? #878d9a : #828b99;
+    out property <color> blue: dark ? #72b6ff : #005ecc;
+    out property <color> action: dark ? #0877ee : #006ce2;
+    out property <color> selection: dark ? #437dfc45 : #2478fb1e;
+    out property <color> positive: dark ? #60df9b : #097447;
+    out property <color> warning: dark ? #ffc26a : #995200;
+    out property <color> danger: dark ? #ff817d : #c42e28;
+    out property <color> purple: dark ? #c4a5ff : #7541bb;
+    out property <color> teal: dark ? #7bdde5 : #00637c;
+    out property <color> shadow: dark ? #00000048 : #132a5021;
+    out property <color> scrim: dark ? #0306119c : #15223b4a;
+    out property <color> highlight: dark ? #ffffff32 : #ffffffdf;
+    out property <brush> backdrop: dark
+        ? @linear-gradient(145deg, #233751 0%, #1c202a 32%, #191a20 68%, #26253a 100%)
+        : @linear-gradient(145deg, #c2ddfd 0%, #f2f6fd 38%, #f6f7fb 72%, #e8ebfa 100%);
+    out property <color> glass: dark ? #656e866e : #ffffff95;
+    // DWM 在整个客户区合成材质，透明色层保留系统背景与侧栏的层次。
+    out property <brush> window-tint: dark
+        ? @linear-gradient(145deg, #39689b32 0%, #15192625 50%, #564a8322 100%)
+        : @linear-gradient(145deg, #86bcff45 0%, #ffffff12 45%, #adaff324 100%);
+    out property <brush> glass-tint: dark
+        ? @linear-gradient(140deg, #b1cfff36 0%, #7793c61a 55%, #bed8ff24 100%)
+        : @linear-gradient(140deg, #ffffff96 0%, #ffffff42 55%, #eaf5ff76 100%);
+    out property <color> rim: dark ? #ffffff38 : #ffffffce;
+    // Cupertino 的滚动条覆盖在视口上，给正文单独留出右侧空间。
+    out property <length> scroll-gutter: 14px;
+    out property <length> scroll-inset: 2px;
+    out property <float> line-spacing: 1.28;
+    out property <length> radius: 16px;
+    out property <length> field-radius: 10px;
+}
+
+// AppKit 提供完整的圆角玻璃视图，Windows 由 Slint 在系统材质上绘制边缘。
+export component GlassSurface inherits Rectangle {
+    in property <WindowMaterial> material;
+    private property <bool> native: root.material == WindowMaterial.liquid-glass;
+    background: root.native ? transparent
+        : root.material == WindowMaterial.windows-backdrop ? Theme.glass-tint : Theme.glass;
+    border-width: root.native ? 0px : 1px;
+    border-color: Theme.rim;
+    drop-shadow-color: root.native ? transparent : Theme.shadow;
+    drop-shadow-blur: root.native ? 0px : 14px;
+    drop-shadow-offset-y: 3px;
+}
+
+export component Surface inherits Rectangle {
+    background: Theme.surface;
+    border-radius: Theme.radius;
+    border-color: Theme.divider;
+    border-width: 1px;
+}
+
+export component Heading inherits Text {
+    color: Theme.ink;
+    font-size: 15px;
+    font-weight: 600;
+    vertical-alignment: center;
+}
+
+export component Caption inherits Text {
+    color: Theme.muted;
+    font-size: 12px;
+    wrap: word-wrap;
+    line-height-factor: Theme.line-spacing;
+    vertical-alignment: center;
+}
+
+// 将滚动条放到页边距内，让内容区与标题、工具栏左右对齐。
+export component PageScroll inherits Rectangle {
+    in property <length> spacing: 16px;
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    ScrollView {
+        x: -Theme.scroll-inset;
+        y: -Theme.scroll-inset;
+        width: root.width + 2 * Theme.scroll-inset + Theme.scroll-gutter;
+        height: root.height + 2 * Theme.scroll-inset;
+        horizontal-scrollbar-policy: always-off;
+        content-width: self.visible-width;
+        content-height: max(self.visible-height, column.preferred-height);
+        column := VerticalLayout {
+            x: 0px;
+            y: 0px;
+            width: root.width;
+            height: self.preferred-height;
+            spacing: root.spacing;
+            alignment: start;
+            @children
+        }
+    }
+}

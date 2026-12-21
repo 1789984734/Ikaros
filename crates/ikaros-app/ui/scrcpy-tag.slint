@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 export component ArgTag inherits Rectangle {
     in property <string> label;
     in property <string> description;
@@ -14,8 +15,8 @@ export component ArgTag inherits Rectangle {
     horizontal-stretch: 0;
     border-radius: 14px;
     border-width: 1px;
-    border-color: root.selected ? #4f80ff : #313548;
-    background: root.selected ? #33415e : (label-touch.has-hover ? #2d3246 : #232737);
+    border-color: root.selected ? Theme.blue : Theme.edge;
+    background: root.selected ? Theme.selection : (label-touch.has-hover ? Theme.hover : Theme.surface);
     animate background { duration: 150ms; }
     animate border-color { duration: 150ms; }
 
@@ -38,7 +39,7 @@ export component ArgTag inherits Rectangle {
             text: root.label;
             font-size: 12px;
             vertical-alignment: center;
-            color: root.selected ? #cfe0ff : #a0a5b8;
+            color: root.selected ? Theme.blue : Theme.secondary;
             accessible-role: none;
         }
 
@@ -58,7 +59,7 @@ export component ArgTag inherits Rectangle {
         width: 26px;
         height: 24px;
         border-radius: 12px;
-        background: close-touch.has-hover ? #593342 : transparent;
+        background: close-touch.has-hover ? Theme.danger.with-alpha(0.13) : transparent;
         accessible-role: button;
         accessible-label: "删除参数 " + root.label;
         accessible-action-default => { root.remove(); }
@@ -69,7 +70,7 @@ export component ArgTag inherits Rectangle {
             width: 12px;
             height: 12px;
             source: @image-url("icons/close.svg");
-            colorize: close-touch.has-hover ? #ff9292 : #a0a5b8;
+            colorize: close-touch.has-hover ? Theme.danger : Theme.secondary;
             accessible-role: none;
         }
 

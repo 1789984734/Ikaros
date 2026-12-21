@@ -1,4 +1,6 @@
-import { Button, ScrollView } from "std-widgets.slint";
+import { ScrollableText } from "status.slint";
+import { Theme, Surface, PageScroll } from "theme.slint";
+import { Button } from "controls.slint";
 import { PerformanceAppOption, PerformanceAppPicker } from "performance-app-picker.slint";
 export { PerformanceAppOption }
 
@@ -15,45 +17,74 @@ export struct PerformanceChart {
     accent: color,
 }
 
-component MetricCard inherits Rectangle {
+component MetricCard inherits Surface {
     in property <PerformanceMetric> metric;
-    horizontal-stretch: 1;
     min-width: 0px;
     preferred-width: 0px;
-    height: 88px;
-    background: #232737;
-    border-radius: 8px;
-    VerticalLayout {
+    horizontal-stretch: 1;
+    min-height: max(88px, content.preferred-height);
+    content := VerticalLayout {
         padding: 12px;
+        alignment: center;
         spacing: 5px;
-        Text { text: root.metric.title; color: #939bb4; font-size: 11px; overflow: elide; }
-        Text { text: root.metric.value; color: #ffffff; font-size: 19px; font-weight: 600; overflow: elide; }
-        Text { text: root.metric.detail; color: #747e99; font-size: 10px; overflow: elide; }
+        Text {
+            text: root.metric.title;
+            color: Theme.secondary;
+            font-size: 11px;
+            wrap: word-wrap;
+        }
+        Text {
+            text: root.metric.value;
+            color: Theme.ink;
+            font-size: 18px;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        Text {
+            text: root.metric.detail;
+            color: Theme.muted;
+            font-size: 11px;
+            wrap: word-wrap;
+        }
     }
 }
 
-component TrendChart inherits Rectangle {
+// 保持同一行等宽。六项设备指标收为两行三列，四项应用指标收为两行两列。
+component MetricGrid inherits VerticalLayout {
+    in property <[PerformanceMetric]> metrics;
+    private property <int> columns: root.metrics.length <= 4
+        ? (root.width >= 680px ? 4 : 2)
+        : (root.width >= 1040px ? 6 : 3);
+    spacing: 8px;
+    for row in ceil(root.metrics.length / root.columns): HorizontalLayout {
+        spacing: 8px;
+        for col in root.columns: MetricCard {
+            metric: root.metrics[row * root.columns + col];
+            visible: row * root.columns + col < root.metrics.length;
+        }
+    }
+}
+
+component TrendChart inherits Surface {
     in property <PerformanceChart> chart;
     horizontal-stretch: 1;
     min-width: 0px;
     preferred-width: 0px;
     height: 154px;
-    background: #202432;
-    border-radius: 8px;
     VerticalLayout {
         padding: 12px;
         spacing: 8px;
         HorizontalLayout {
-            Text { text: root.chart.title; color: #b9c2d9; font-size: 11px; }
+            Text { text: root.chart.title; color: Theme.secondary; font-size: 11px; }
             Rectangle { }
-            Text { text: root.chart.upper_label; color: #747e99; font-size: 10px; }
+            Text { text: root.chart.upper_label; color: Theme.muted; font-size: 11px; }
         }
         plot := Rectangle {
             clip: true;
             for fraction in [0.0, 0.5, 1.0]: Rectangle {
                 y: fraction * (parent.height - 1px);
                 height: 1px;
-                background: #2c3245;
+                background: Theme.divider;
             }
             Path {
                 width: plot.width;
@@ -63,21 +94,22 @@ component TrendChart inherits Rectangle {
                 fit: fill;
                 commands: root.chart.commands;
                 fill: transparent;
-                stroke: root.chart.accent;
-                stroke-width: 1.5px;
+                stroke: Theme.dark ? root.chart.accent : root.chart.accent.darker(0.25);
+                stroke-width: 2px;
+                stroke-line-join: round;
             }
             if root.chart.commands == "": Text {
                 text: "等待有效采样";
-                color: #68728e;
+                color: Theme.muted;
                 font-size: 11px;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
         }
         HorizontalLayout {
-            Text { text: "较早"; color: #68728e; font-size: 10px; }
+            Text { text: "较早"; color: Theme.muted; font-size: 11px; }
             Rectangle { }
-            Text { text: "最新"; color: #68728e; font-size: 10px; }
+            Text { text: "最新"; color: Theme.muted; font-size: 11px; }
         }
     }
 }
@@ -105,77 +137,75 @@ export component PerformancePanel inherits Rectangle {
     VerticalLayout {
         spacing: 12px;
         HorizontalLayout {
+            height: 32px;
             spacing: 12px;
-            Text { text: "性能监控"; color: #ffffff; font-size: 17px; font-weight: 600; vertical-alignment: center; }
-            Text { text: root.running ? "● 监控中" : "● 已暂停"; color: root.running ? #58d8a8 : #8a90a6; font-size: 11px; vertical-alignment: center; }
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                y: (parent.height - self.height) / 2;
+                background: root.running ? Theme.positive : Theme.muted;
+            }
+            Text { text: root.running ? "监控中" : "已暂停"; color: root.running ? Theme.positive : Theme.secondary; font-size: 13px; vertical-alignment: center; }
             Rectangle { }
-            Button { text: "💾 导出 CSV"; enabled: root.can_export; clicked => { root.export_csv(); } }
-            Button { text: root.running ? "暂停监控" : "开始监控"; enabled: root.has_device; clicked => { root.toggle(); } }
+            Button { text: "导出 CSV"; glyph: @image-url("icons/export.svg"); enabled: root.can_export; clicked => { root.export_csv(); } }
+            Button { primary: !root.running; text: root.running ? "暂停监控" : "开始监控"; enabled: root.has_device; clicked => { root.toggle(); } }
         }
         // 为置顶渲染的应用选择框预留布局位置，避免下拉浮层被下方图表和滚动容器遮挡
         picker_slot := Rectangle {
             height: 34px;
             horizontal-stretch: 1;
         }
-        Text {
+        ScrollableText {
             text: root.has_error || !root.has_device ? root.message : root.sample_status;
-            color: root.has_error ? #ffb86c : #818ba5;
+            text-color: root.has_error ? Theme.warning : Theme.muted;
             font-size: 11px;
-            wrap: word-wrap;
         }
-        ScrollView {
-            horizontal-stretch: 1;
-            VerticalLayout {
-                alignment: start;
-                spacing: 12px;
-                padding-right: 10px;
-                Text { text: "设备整体"; color: #edf0fa; font-size: 13px; font-weight: 600; }
+        PageScroll {
+            spacing: 12px;
+            Text { text: "设备整体"; color: Theme.ink; font-size: 15px; font-weight: 600; }
+            MetricGrid { metrics: root.device_metrics; }
+            HorizontalLayout {
+                spacing: 10px;
+                TrendChart { chart: root.charts[0]; }
+                TrendChart { chart: root.charts[1]; }
+            }
+            Text { text: root.package == "" ? "应用监控" : "应用监控 · " + root.package; color: Theme.ink; font-size: 15px; font-weight: 600; wrap: word-wrap; }
+            if root.package == "": Rectangle {
+                height: 70px;
+                border-radius: Theme.radius;
+                background: Theme.surface;
+                Text {
+                    text: "在上方选择或搜索应用包名，查看 CPU、内存和界面绘制趋势";
+                    color: Theme.muted;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            if root.package != "": VerticalLayout {
+                spacing: 10px;
+                Text { text: root.app_status; color: Theme.secondary; font-size: 11px; wrap: word-wrap; }
+                MetricGrid { metrics: root.app_metrics; }
                 HorizontalLayout {
-                    spacing: 8px;
-                    for metric in root.device_metrics: MetricCard { metric: metric; }
+                    spacing: 10px;
+                    TrendChart { chart: root.charts[2]; }
+                    TrendChart { chart: root.charts[3]; }
                 }
                 HorizontalLayout {
                     spacing: 10px;
-                    TrendChart { chart: root.charts[0]; }
-                    TrendChart { chart: root.charts[1]; }
+                    TrendChart { chart: root.charts[4]; }
+                    TrendChart { chart: root.charts[5]; }
                 }
-                Text { text: root.package == "" ? "应用监控" : "应用监控 · " + root.package; color: #edf0fa; font-size: 13px; font-weight: 600; overflow: elide; }
-                if root.package == "": Rectangle {
-                    height: 70px;
-                    border-radius: 8px;
-                    background: #202432;
-                    Text {
-                        text: "在上方选择或搜索应用包名，查看 CPU、内存和界面绘制趋势";
-                        color: #818ba5;
-                        font-size: 12px;
-                        wrap: word-wrap;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                    }
-                }
-                if root.package != "": VerticalLayout {
-                    spacing: 10px;
-                    Text { text: root.app_status; color: #939bb4; font-size: 11px; wrap: word-wrap; }
-                    HorizontalLayout {
-                        spacing: 8px;
-                        for metric in root.app_metrics: MetricCard { metric: metric; }
-                    }
-                    HorizontalLayout {
-                        spacing: 10px;
-                        TrendChart { chart: root.charts[2]; }
-                        TrendChart { chart: root.charts[3]; }
-                    }
-                    HorizontalLayout {
-                        spacing: 10px;
-                        TrendChart { chart: root.charts[4]; }
-                        TrendChart { chart: root.charts[5]; }
-                    }
-                    Text {
-                        text: "CPU 以整机容量 100% 计；PSS 合计主进程和 : 子进程。UI FPS 为采样期间 HWUI 绘制帧数/秒，静止时可为 0，不包含 SurfaceView、游戏等独立渲染。";
-                        color: #727d97;
-                        font-size: 11px;
-                        wrap: word-wrap;
-                    }
+                Text {
+                    height: self.preferred-height;
+                    min-width: 0px;
+                    text: "CPU 以整机容量 100% 计，应用 CPU 和 PSS 合计主进程与以包名加冒号命名的子进程。\nUI FPS 统计每秒 HWUI 绘制帧数，静止时可为 0，不含 SurfaceView、游戏等独立渲染。";
+                    color: Theme.muted;
+                    font-size: 11px;
+                    wrap: word-wrap;
+                    line-height-factor: Theme.line-spacing;
                 }
             }
         }

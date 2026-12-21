@@ -1,11 +1,16 @@
-import { Button, ListView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Button } from "controls.slint";
+import { ListView } from "std-widgets.slint";
 import { App } from "app_state.slint";
 
 export component ApkInstallPanel inherits Rectangle {
-    background: #1c202c;
-    border-radius: 12px;
+    background: Theme.surface;
+    border-radius: 22px;
+    drop-shadow-color: Theme.shadow;
+    drop-shadow-blur: 22px;
+    drop-shadow-offset-y: 7px;
     border-width: 1px;
-    border-color: #3b4259;
+    border-color: Theme.edge;
     clip: true;
 
     TouchArea {
@@ -25,7 +30,7 @@ export component ApkInstallPanel inherits Rectangle {
                 text: App.apk_install_title;
                 font-size: 17px;
                 font-weight: 700;
-                color: #ffffff;
+                color: Theme.ink;
                 vertical-alignment: center;
                 overflow: elide;
             }
@@ -37,28 +42,33 @@ export component ApkInstallPanel inherits Rectangle {
         }
 
         Text {
-            height: 20px;
-            text: "目标设备: " + App.apk_install_target;
+            min-height: 20px;
+            text: "目标设备  " + App.apk_install_target;
             font-size: 12px;
-            color: #8b92b0;
+            color: Theme.secondary;
             vertical-alignment: center;
-            overflow: elide;
+            wrap: word-wrap;
+            line-height-factor: Theme.line-spacing;
         }
 
         HorizontalLayout {
-            height: 32px;
+            min-height: 32px;
             spacing: 12px;
 
             Text {
                 horizontal-stretch: 1;
                 text: App.apk_install_summary;
+                min-width: 0px;
                 font-size: 12px;
-                color: #aab1c5;
+                color: Theme.secondary;
                 vertical-alignment: center;
-                overflow: elide;
+                wrap: word-wrap;
+                line-height-factor: Theme.line-spacing;
             }
 
             if App.apk_install_running: Button {
+                height: 32px;
+                y: (parent.height - self.height) / 2;
                 text: App.apk_install_cancel_requested ? "等待当前安装完成" : "取消后续";
                 enabled: !App.apk_install_cancel_requested;
                 clicked => { App.cancel_apk_installs(); }
@@ -67,7 +77,7 @@ export component ApkInstallPanel inherits Rectangle {
 
         Rectangle {
             height: 6px;
-            background: #303549;
+            background: Theme.control;
             border-radius: 3px;
             clip: true;
 
@@ -76,7 +86,7 @@ export component ApkInstallPanel inherits Rectangle {
                 width: parent.width * App.apk_install_progress;
                 height: 100%;
                 border-radius: 3px;
-                background: App.apk_install_cancel_requested ? #e5a54b : #4f80ff;
+                background: App.apk_install_cancel_requested ? Theme.warning : Theme.blue;
                 animate width { duration: 160ms; }
             }
         }
@@ -84,26 +94,29 @@ export component ApkInstallPanel inherits Rectangle {
         Rectangle {
             vertical-stretch: 1;
             min-height: 100px;
-            background: #141722;
+            background: Theme.inset;
             border-radius: 7px;
             border-width: 1px;
-            border-color: #2b3044;
+            border-color: Theme.divider;
             clip: true;
 
             ListView {
+                horizontal-scrollbar-policy: always-off;
+                content-width: self.visible-width;
                 for item in App.apk_install_items: Rectangle {
-                    height: 56px;
-                    background: item.status == 1 ? #202a40 : transparent;
+                    height: max(56px, content.preferred-height);
+                    background: item.status == 1 ? Theme.selection : transparent;
 
-                    VerticalLayout {
+                    content := VerticalLayout {
+                        alignment: center;
                         padding-left: 12px;
-                        padding-right: 12px;
-                        padding-top: 7px;
-                        padding-bottom: 6px;
+                        padding-right: 18px;
+                        padding-top: 8px;
+                        padding-bottom: 8px;
                         spacing: 4px;
 
                         HorizontalLayout {
-                            height: 22px;
+                            min-height: 20px;
                             spacing: 10px;
 
                             Text {
@@ -112,9 +125,10 @@ export component ApkInstallPanel inherits Rectangle {
                                 text: item.file_name;
                                 font-size: 13px;
                                 font-weight: 600;
-                                color: item.status == 4 ? #6f768c : #f0f2f8;
+                                color: item.status == 4 ? Theme.muted : Theme.ink;
                                 vertical-alignment: center;
-                                overflow: elide;
+                                wrap: word-wrap;
+                                line-height-factor: Theme.line-spacing;
                             }
 
                             Text {
@@ -125,28 +139,29 @@ export component ApkInstallPanel inherits Rectangle {
                                       item.status == 3 ? "失败" : "已取消";
                                 font-size: 12px;
                                 font-weight: 600;
-                                color: item.status == 1 ? #72a0ff :
-                                       item.status == 2 ? #52d890 :
-                                       item.status == 3 ? #ff7878 : #858ca3;
+                                color: item.status == 1 ? Theme.blue :
+                                       item.status == 2 ? Theme.positive :
+                                       item.status == 3 ? Theme.danger : Theme.muted;
                                 horizontal-alignment: right;
                                 vertical-alignment: center;
                             }
                         }
 
                         Text {
-                            height: 16px;
+                            min-width: 0px;
                             text: item.status == 3 && item.error != "" ? item.error : item.path;
-                            font-size: 10px;
-                            color: item.status == 3 ? #e89494 : #697189;
+                            font-size: 11px;
+                            color: item.status == 3 ? Theme.danger : Theme.muted;
                             vertical-alignment: center;
-                            overflow: elide;
+                            wrap: word-wrap;
+                            line-height-factor: Theme.line-spacing;
                         }
                     }
 
                     Rectangle {
                         y: parent.height - 1px;
                         height: 1px;
-                        background: #222738;
+                        background: Theme.control;
                     }
                 }
             }

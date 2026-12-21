@@ -1,90 +1,98 @@
-import { Button, LineEdit } from "std-widgets.slint";
 import { App } from "app_state.slint";
+import { Button, LineEdit } from "controls.slint";
+import { Theme, PageScroll, Surface, Heading, Caption } from "theme.slint";
 
-export component SettingsTab inherits VerticalLayout {
-    spacing: 12px;
+component PreferencesGroup inherits Surface {
+    in property <string> title;
+    in property <image> glyph;
+    height: content.preferred-height;
 
-    Text {
-        text: "外部投屏程序 (scrcpy)";
-        font-size: 15px;
-        font-weight: 600;
-        color: #ffffff;
+    content := VerticalLayout {
+        padding: 18px;
+        spacing: 13px;
+        HorizontalLayout {
+            spacing: 9px;
+            Image {
+                width: 19px;
+                height: 19px;
+                y: (parent.height - self.height) / 2;
+                source: root.glyph;
+                colorize: Theme.blue;
+            }
+            Heading { text: root.title; }
+        }
+        @children
+    }
+}
+
+export component SettingsTab inherits PageScroll {
+    PreferencesGroup {
+        title: "Scrcpy 投屏";
+        glyph: @image-url("icons/display.svg");
+        HorizontalLayout {
+            spacing: 10px;
+            LineEdit {
+                text <=> App.scrcpy_path;
+                placeholder-text: "输入 scrcpy 可执行文件或所在目录";
+                edited => { App.scrcpy_path_changed(); }
+            }
+            Button {
+                text: "浏览…";
+                glyph: @image-url("icons/folder.svg");
+                clicked => { App.browse_scrcpy_path(); }
+            }
+        }
+        Caption { text: "路径更改后自动保存。投屏参数标签单独保存在 scrcpy_tags.json 中。"; }
+    }
+
+    PreferencesGroup {
+        title: "Logcat 本地记录";
+        glyph: @image-url("icons/logs.svg");
+        HorizontalLayout {
+            spacing: 10px;
+            Text {
+                text: App.log_recording_directory;
+                horizontal-stretch: 1;
+                min-width: 0px;
+                wrap: word-wrap;
+                line-height-factor: Theme.line-spacing;
+                font-size: 13px;
+                color: Theme.secondary;
+                vertical-alignment: center;
+                Tooltip { text: @markdown("\{App.log_recording_directory}"); }
+            }
+            Button {
+                text: "打开文件夹";
+                height: 32px;
+                y: (parent.height - self.height) / 2;
+                glyph: @image-url("icons/folder.svg");
+                clicked => { App.open_log_recording_directory(); }
+            }
+        }
+        Caption { text: "可在 Logcat 中开启或关闭本地记录。"; }
+    }
+
+    PreferencesGroup {
+        title: "设备工具";
+        glyph: @image-url("icons/phone.svg");
+        Caption { text: "无线调试位于设备概览。截屏、录屏和 Bug 报告保存到 ~/Downloads/Ikaros/。"; }
     }
 
     HorizontalLayout {
+        padding: 6px;
         spacing: 10px;
-
-        LineEdit {
-            horizontal-stretch: 1;
-            min-width: 0px;
-            preferred-width: 0px;
-            text <=> App.scrcpy_path;
-            placeholder-text: "输入 scrcpy 可执行文件所在目录";
-            edited => { App.scrcpy_path_changed(); }
+        Image {
+            width: 46px;
+            height: 46px;
+            y: (parent.height - self.height) / 2;
+            source: @image-url("../../../assets/icon_1024.png");
+            image-fit: contain;
         }
-
-        Button {
-            text: "浏览…";
-            clicked => { App.browse_scrcpy_path(); }
-        }
-    }
-
-    Text {
-        text: "路径修改后立即保存，重启应用自动恢复；投屏页的参数 Tag 单独保存在 scrcpy_tags.json";
-        font-size: 11px;
-        color: #72778f;
-    }
-
-    Text {
-        text: "Logcat 本地记录";
-        font-size: 15px;
-        font-weight: 600;
-        color: #ffffff;
-    }
-
-    HorizontalLayout {
-        spacing: 10px;
-
-        Text {
-            text: "保存目录: " + App.log_recording_directory;
-            horizontal-stretch: 1;
-            min-width: 0px;
-            overflow: elide;
-            font-size: 12px;
-            color: #a0a5b8;
-            vertical-alignment: center;
-        }
-
-        Button {
-            text: "打开文件夹";
-            clicked => { App.open_log_recording_directory(); }
-        }
-    }
-
-    Text {
-        text: "无线调试入口位于「设备概览」页底部；快捷工具（截图/录屏/Bug 报告）产物统一保存在 ~/Downloads/Ikaros/";
-        font-size: 11px;
-        color: #72778f;
-    }
-
-    Rectangle {
-        vertical-stretch: 1;
-    }
-
-    VerticalLayout {
-        spacing: 4px;
-
-        Text {
-            text: "关于";
-            font-size: 15px;
-            font-weight: 600;
-            color: #ffffff;
-        }
-
-        Text {
-            text: "Ikaros  v" + App.app_version;
-            font-size: 12px;
-            color: #72778f;
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            Heading { text: "Ikaros"; }
+            Caption { text: "版本 " + App.app_version; }
         }
     }
 }

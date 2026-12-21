@@ -1,7 +1,8 @@
-use crate::{App, AppWindow, DeviceItemData};
-use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType, Rgb565Pixel};
+use crate::{App, AppWindow, DeviceItemData, Palette};
+use slint::language::ColorScheme;
+use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
 use slint::platform::{Platform, PlatformError, PointerEventButton, WindowAdapter, WindowEvent};
-use slint::{ComponentHandle, LogicalPosition, ModelRc, VecModel};
+use slint::{ComponentHandle, LogicalPosition, ModelRc, Rgb8Pixel, VecModel};
 use std::{cell::Cell, cell::RefCell, rc::Rc};
 
 struct TestPlatform(Rc<MinimalSoftwareWindow>);
@@ -12,15 +13,14 @@ impl Platform for TestPlatform {
     }
 }
 
-fn render(window: &MinimalSoftwareWindow) {
+fn render(window: &MinimalSoftwareWindow) -> Vec<Rgb8Pixel> {
+    let size = window.size();
+    let mut pixels = vec![Rgb8Pixel::default(); (size.width * size.height) as usize];
     window.request_redraw();
     window.draw_if_needed(|renderer| {
-        let size = window.size();
-        renderer.render(
-            &mut vec![Rgb565Pixel::default(); (size.width * size.height) as usize],
-            size.width as usize,
-        );
+        renderer.render(&mut pixels, size.width as usize);
     });
+    pixels
 }
 
 fn click(window: &slint::Window, x: f32, y: f32, button: PointerEventButton) {
@@ -34,10 +34,12 @@ fn device_list() -> ModelRc<DeviceItemData> {
     ModelRc::from(Rc::new(VecModel::from(vec![
         DeviceItemData {
             label: "Same model".into(),
+            online: true,
             serial: "USB-SERIAL-123".into(),
         },
         DeviceItemData {
             label: "Same model".into(),
+            online: true,
             serial: "192.0.2.10:5555".into(),
         },
     ])))
@@ -68,6 +70,152 @@ fn identifier_state() -> crate::mvi::state::AppViewState {
         }),
         active_tab: 5,
         ..Default::default()
+    }
+}
+
+#[test]
+fn every_tab_follows_appearance_changes_at_minimum_size() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = AppWindow::new().unwrap();
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(850, 550));
+    let palette = ui.global::<Palette>();
+    for tab in 0..8 {
+        ui.global::<App>().set_active_tab(tab);
+        for scheme in [ColorScheme::Light, ColorScheme::Dark] {
+            palette.set_color_scheme(scheme);
+            let pixels = render(&window);
+            let bright = pixels.iter().filter(|p| p.g > 128).count();
+            assert_eq!(
+                bright > pixels.len() / 2,
+                scheme == ColorScheme::Light,
+                "tab {tab}"
+            );
+        }
+    }
+}
+
+#[test]
+fn window_material_keeps_glass_translucent_and_content_opaque() {
+    use crate::WindowMaterial;
+    use slint::platform::software_renderer::PremultipliedRgbaColor;
+
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = AppWindow::new().unwrap();
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(850, 550));
+    let render_alpha = |material| {
+        ui.set_material(material);
+        let mut pixels = vec![PremultipliedRgbaColor::default(); 850 * 550];
+        window.request_redraw();
+        window.draw_if_needed(|renderer| {
+            renderer.render(&mut pixels, 850);
+        });
+        // 窗口留白、侧栏、设备工具栏、概览卡片。取样点避开图标和文字。
+        [(450, 12), (114, 18), (755, 24), (420, 92)].map(|(x, y)| pixels[y * 850 + x].alpha)
+    };
+    for scheme in [ColorScheme::Light, ColorScheme::Dark] {
+        ui.global::<Palette>().set_color_scheme(scheme);
+        let [base, sidebar, toolbar, card] = render_alpha(WindowMaterial::WindowsBackdrop);
+        assert!(base > 0 && base < sidebar && sidebar < 255);
+        assert!(base < toolbar && toolbar < 255);
+        assert_eq!(card, 255);
+        assert_eq!(render_alpha(WindowMaterial::LiquidGlass), [0, 0, 0, 255]);
+        assert_eq!(render_alpha(WindowMaterial::Fallback), [255; 4]);
+    }
+}
+
+#[test]
+fn sidebar_and_segmented_filter_dispatch_at_minimum_size() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = AppWindow::new().unwrap();
+    let app = ui.global::<App>();
+    let tab = Rc::new(Cell::new(-1));
+    let switched = tab.clone();
+    app.on_switch_tab(move |index| switched.set(index));
+    let filter = Rc::new(Cell::new(-1));
+    let selected = filter.clone();
+    app.on_filter_apps(move |index| selected.set(index));
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(850, 550));
+    render(&window);
+    click(ui.window(), 100., 227., PointerEventButton::Left);
+    assert_eq!(tab.get(), 3);
+    assert_eq!(app.get_active_tab(), 3);
+    render(&window);
+    click(ui.window(), 360., 86., PointerEventButton::Left);
+    assert_eq!(filter.get(), 1);
+    assert_eq!(app.get_app_filter_tab(), 1);
+}
+
+#[test]
+fn long_delete_path_keeps_both_actions_visible_at_minimum_size() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = AppWindow::new().unwrap();
+    let app = ui.global::<App>();
+    let path = format!("/sdcard/{}demo.apk", "AndroidStudioProjects/".repeat(40));
+    let deleted = Rc::new(RefCell::new(None));
+    let result = deleted.clone();
+    app.on_confirm_delete_file(move |value| *result.borrow_mut() = Some(value));
+    app.set_active_tab(2);
+    app.set_file_status_text(format!("无法读取目录 {}", path.repeat(3)).into());
+    app.set_file_confirm_path(path.as_str().into());
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(850, 550));
+
+    for (x, expected) in [(700., None), (774., Some(path.as_str()))] {
+        app.set_file_confirm_visible(true);
+        render(&window);
+        click(ui.window(), x, 502., PointerEventButton::Left);
+        assert!(!app.get_file_confirm_visible());
+        assert_eq!(deleted.borrow().as_deref(), expected);
+    }
+}
+
+#[test]
+fn all_six_metric_units_are_visible_at_minimum_size() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = AppWindow::new().unwrap();
+    let app = ui.global::<App>();
+    app.set_active_tab(6);
+    app.set_device_list(device_list());
+    app.set_performance_sample_status("每 2 秒采样".into());
+    ui.show().unwrap();
+    for scale in [1, 2] {
+        window.dispatch_event(WindowEvent::ScaleFactorChanged {
+            scale_factor: scale as f32,
+        });
+        window.set_size(slint::PhysicalSize::new(850 * scale, 550 * scale));
+        let with_unit = |unit: &str| {
+            let metric = crate::PerformanceMetric {
+                title: "内存 已用 / 总量".into(),
+                value: format!("12.8 / 15.9 {unit}").into(),
+                detail: "已用 = 总量 − 可用内存".into(),
+            };
+            let metrics = VecModel::from(vec![metric; 6]);
+            app.set_performance_device_metrics(Rc::new(metrics).into());
+            render(&window)
+        };
+        // 只改变末尾字符。被省略号替代的单位不会产生像素变化。
+        let bytes = with_unit("GB");
+        let bits = with_unit("Gb");
+        for row in 0..2 {
+            for col in 0..3 {
+                let x = (250 + col * 192) * scale;
+                let y = (200 + row * 96) * scale;
+                let changed = (y..y + 96 * scale).any(|line| {
+                    let start = ((line * 850 * scale) + x) as usize;
+                    let end = start + (192 * scale) as usize;
+                    bytes[start..end] != bits[start..end]
+                });
+                assert!(changed, "metric ({row}, {col}) at {scale}x");
+            }
+        }
     }
 }
 
@@ -230,8 +378,8 @@ fn device_context_menu_copies_the_clicked_serial_without_switching_devices() {
     assert_eq!(ui.global::<App>().get_device_android_version(), "14");
     render(&window);
     copied.borrow_mut().clear();
-    click(ui.window(), 940., 286., PointerEventButton::Left);
-    click(ui.window(), 940., 300., PointerEventButton::Left);
+    click(ui.window(), 1020., 258., PointerEventButton::Left);
+    click(ui.window(), 1020., 279., PointerEventButton::Left);
     assert_eq!(*copied.borrow(), ["860000000000001", "860000000000002"]);
 
     // 更新为单 IMEI 后应清除原先的第二卡槽号码。
@@ -241,7 +389,7 @@ fn device_context_menu_copies_the_clicked_serial_without_switching_devices() {
     crate::apply_device_hardware_to_ui(&ui, &state);
     assert_eq!(ui.global::<App>().get_device_build_number(), "未知");
     render(&window);
-    click(ui.window(), 940., 294., PointerEventButton::Left);
+    click(ui.window(), 1020., 264., PointerEventButton::Left);
     assert_eq!(
         copied.borrow().last().map(String::as_str),
         Some("860000000000001")
