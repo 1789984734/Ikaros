@@ -1,3 +1,5 @@
+mod package_install;
+
 pub mod app_usecases;
 pub mod device_usecases;
 pub mod file_usecases;

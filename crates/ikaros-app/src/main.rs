@@ -14,6 +14,7 @@ use ikaros_usecase::{AppUseCases, DeviceUseCases, FileUseCases, LogcatUseCases};
 
 #[cfg(target_os = "macos")]
 mod apk_drag;
+mod apk_install_ui;
 mod app_config;
 #[cfg(test)]
 mod device_ui_tests;
@@ -518,6 +519,7 @@ fn apply_common_state(ui: &AppWindow, state: &AppViewState) {
         .set_scrcpy_using_fallback(state.is_using_h264_fallback());
 
     let app = ui.global::<App>();
+    apk_install_ui::apply(ui, state);
     if !app
         .get_wireless_history()
         .iter()

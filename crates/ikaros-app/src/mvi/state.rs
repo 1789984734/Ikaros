@@ -2,6 +2,7 @@ use ikaros_domain::PerformanceSample;
 use ikaros_domain::{AppFilterType, AppInfo, Device, DeviceDetail, LogEntry, LogLevel, RemoteFile};
 use std::{
     collections::{HashMap, VecDeque},
+    path::PathBuf,
     sync::Arc,
 };
 
@@ -37,6 +38,62 @@ pub struct MirroringProcess {
     pub pid: u32,
     pub phase: MirroringPhase,
     pub using_h264_fallback: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ApkInstallItemStatus {
+    Pending,
+    Installing,
+    Succeeded,
+    Failed,
+    Cancelled,
+}
+
+#[derive(Clone)]
+pub struct ApkInstallItem {
+    pub path: PathBuf,
+    pub file_name: String,
+    pub status: ApkInstallItemStatus,
+    pub error: Option<String>,
+}
+
+#[derive(Clone)]
+pub struct ApkInstallBatch {
+    pub id: u64,
+    pub serial: String,
+    pub items: Vec<ApkInstallItem>,
+    pub current_index: Option<usize>,
+    pub is_running: bool,
+    pub cancel_requested: bool,
+}
+
+impl ApkInstallBatch {
+    pub fn success_count(&self) -> usize {
+        self.count_status(ApkInstallItemStatus::Succeeded)
+    }
+
+    pub fn failed_count(&self) -> usize {
+        self.count_status(ApkInstallItemStatus::Failed)
+    }
+
+    pub fn cancelled_count(&self) -> usize {
+        self.count_status(ApkInstallItemStatus::Cancelled)
+    }
+
+    pub fn settled_count(&self) -> usize {
+        self.success_count() + self.failed_count() + self.cancelled_count()
+    }
+
+    pub fn pending_count(&self) -> usize {
+        self.count_status(ApkInstallItemStatus::Pending)
+    }
+
+    fn count_status(&self, status: ApkInstallItemStatus) -> usize {
+        self.items
+            .iter()
+            .filter(|item| item.status == status)
+            .count()
+    }
 }
 
 /// MVI 中的 ViewState（不可变单一数据源状态）
@@ -90,6 +147,8 @@ pub struct AppViewState {
     pub app_search_query: String,
     /// 应用操作提示信息
     pub app_status_message: String,
+    /// 当前或最近一次的应用批量安装任务
+    pub apk_install_batch: Option<ApkInstallBatch>,
 
     /// 当前展示在界面上的匹配日志行（最多展示最新 300 条避免 UI 绘制过载）
     pub display_logs: Vec<LogEntry>,
@@ -138,6 +197,7 @@ impl Default for AppViewState {
             app_filter: AppFilterType::All,
             app_search_query: String::new(),
             app_status_message: "就绪".to_string(),
+            apk_install_batch: None,
             display_logs: Vec::new(),
             log_level_filter: None,
             log_search_query: String::new(),

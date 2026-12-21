@@ -195,6 +195,20 @@ pub fn bind_all(app: &AppWindow, tx: UnboundedSender<AppIntent>) {
         });
     }
 
+    {
+        let tx = tx.clone();
+        app.global::<App>().on_cancel_apk_installs(move || {
+            let _ = tx.send(AppIntent::CancelApkInstalls);
+        });
+    }
+
+    {
+        let tx = tx.clone();
+        app.global::<App>().on_dismiss_apk_install_panel(move || {
+            let _ = tx.send(AppIntent::DismissApkInstallPanel);
+        });
+    }
+
     // Logcat 日志交互
     {
         let tx = tx.clone();
@@ -264,7 +278,7 @@ pub fn bind_all(app: &AppWindow, tx: UnboundedSender<AppIntent>) {
         });
     }
 
-    // 拖拽 APK 释放安装交互由 apk_drag 模块直接接入原生窗口事件, 不经过 Slint 回调
+    // 拖拽 APK / APKM 释放安装交互由 apk_drag 模块直接接入原生窗口事件, 不经过 Slint 回调
 
     // 无线调试
     {
