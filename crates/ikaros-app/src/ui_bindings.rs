@@ -324,12 +324,19 @@ pub fn bind_all(app: &AppWindow, tx: UnboundedSender<AppIntent>) {
     }
     {
         let tx = tx.clone();
-        app.global::<App>()
-            .on_capture_screen_recording(move |seconds| {
-                let _ = tx.send(AppIntent::CaptureScreenRecording {
-                    seconds: seconds as u32,
-                });
-            });
+        let ui_handle = app_weak.clone();
+        app.global::<App>().on_start_screen_recording(move || {
+            if let Some(ui) = ui_handle.upgrade() {
+                let binary_path = ui.global::<App>().get_scrcpy_path().to_string();
+                let _ = tx.send(AppIntent::StartScreenRecording { binary_path });
+            }
+        });
+    }
+    {
+        let tx = tx.clone();
+        app.global::<App>().on_stop_screen_recording(move || {
+            let _ = tx.send(AppIntent::StopScreenRecording);
+        });
     }
     {
         let tx = tx.clone();

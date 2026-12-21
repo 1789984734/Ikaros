@@ -40,6 +40,12 @@ pub struct MirroringProcess {
     pub using_h264_fallback: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScreenRecordingState {
+    pub serial: String,
+    pub is_stopping: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ApkInstallItemStatus {
     Pending,
@@ -122,6 +128,8 @@ pub struct AppViewState {
     pub mirroring_processes: HashMap<String, MirroringProcess>,
     /// 各设备最近一次投屏异常退出的错误详情，按设备序列号索引。
     pub mirroring_errors: HashMap<String, String>,
+    /// 当前录屏会话；录屏期间允许执行其他独立操作。
+    pub screen_recording: Option<ScreenRecordingState>,
 
     /// 当前文件管理浏览路径 (默认 /sdcard)
     pub current_dir: String,
@@ -185,6 +193,7 @@ impl Default for AppViewState {
             is_shell_busy: false,
             mirroring_processes: HashMap::new(),
             mirroring_errors: HashMap::new(),
+            screen_recording: None,
             current_dir: "/sdcard".to_string(),
             file_list: Vec::new(),
             file_path_completion_query: String::new(),

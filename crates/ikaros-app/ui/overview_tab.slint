@@ -1,4 +1,4 @@
-import { Button, ComboBox, LineEdit } from "std-widgets.slint";
+import { Button, LineEdit } from "std-widgets.slint";
 import { App } from "app_state.slint";
 import { CopyText, InfoCard } from "widgets.slint";
 
@@ -203,17 +203,16 @@ export component OverviewTab inherits VerticalLayout {
             clicked => { App.capture_screenshot(); }
         }
 
-        ComboBox {
-            width: 130px;
-            model: ["录制 15 秒", "录制 30 秒", "录制 60 秒"];
-            current-index <=> App.record_seconds_index;
-            enabled: App.current_serial != "未连接";
-        }
-
         Button {
-            text: "🎥 开始录屏";
-            enabled: App.current_serial != "未连接" && !App.is_busy;
-            clicked => { App.capture_screen_recording([15, 30, 60][App.record_seconds_index]); }
+            text: App.is_screen_recording ? (App.is_screen_recording_stopping ? "正在停止..." : "⏹ 停止录屏") : "🎥 开始录屏";
+            enabled: App.is_screen_recording ? !App.is_screen_recording_stopping : App.current_serial != "未连接" && !App.is_busy;
+            clicked => {
+                if App.is_screen_recording {
+                    App.stop_screen_recording();
+                } else {
+                    App.start_screen_recording();
+                }
+            }
         }
 
         Button {

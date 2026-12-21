@@ -310,63 +310,6 @@ impl AppStore {
         });
     }
 
-    pub(super) fn on_capture_screen_recording(&mut self, seconds: u32) {
-        let serial = self.state.current_serial();
-        if serial == "未连接" {
-            return;
-        }
-        let seconds = seconds.clamp(3, 180);
-        let device_path = format!("/sdcard/ikaros_record_{}.mp4", timestamp());
-        let Some(local_path) = tool_output_path(&serial, "record", "mp4") else {
-            self.state.status_message = "无法确定保存目录".into();
-            return;
-        };
-        self.state.is_busy = true;
-        self.state.status_message = format!("正在录制设备屏幕 {} 秒，期间请勿断开设备...", seconds);
-        let usecases = Arc::clone(&self.device_usecases);
-        let file_usecases = Arc::clone(&self.file_usecases);
-        let tx = self.intent_sender.clone();
-        tokio::spawn(async move {
-            let message = match usecases
-                .execute_shell(
-                    &serial,
-                    &format!(
-                        "screenrecord --time-limit {} {}",
-                        seconds,
-                        shell_quote(&device_path)
-                    ),
-                )
-                .await
-            {
-                Ok(_) => {
-                    std::fs::create_dir_all(
-                        local_path.parent().unwrap_or(std::path::Path::new("/tmp")),
-                    )
-                    .ok();
-                    match file_usecases
-                        .pull_file(&serial, &device_path, &local_path, None)
-                        .await
-                    {
-                        Ok(()) => format!("录屏已保存: {:?}", local_path),
-                        Err(e) => format!(
-                            "录制完成，但拉取视频失败: {}（设备端路径 {}）",
-                            e, device_path
-                        ),
-                    }
-                }
-                Err(e) => format!("录屏失败: {}", e),
-            };
-            let _ = usecases
-                .execute_shell(&serial, &format!("rm -f {}", shell_quote(&device_path)))
-                .await
-                .ok();
-            let _ = tx.send(AppIntent::SetStatusMessage {
-                message,
-                is_busy: false,
-            });
-        });
-    }
-
     pub(super) fn on_capture_bugreport(&mut self) {
         let serial = self.state.current_serial();
         if serial == "未连接" {
@@ -438,8 +381,4 @@ fn timestamp() -> String {
         .as_secs();
     // 以本地时间近似展示（不做完整时区换算，仅用于文件名唯一性）
     format!("{}", now)
-}
-
-fn shell_quote(value: &str) -> String {
-    format!("'{}'", value.replace('\'', r"'\''"))
 }

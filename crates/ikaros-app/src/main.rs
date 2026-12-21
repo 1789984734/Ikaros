@@ -505,6 +505,14 @@ fn apply_common_state(ui: &AppWindow, state: &AppViewState) {
     );
     ui.global::<App>().set_is_busy(state.is_busy);
     ui.global::<App>()
+        .set_is_screen_recording(state.screen_recording.is_some());
+    ui.global::<App>().set_is_screen_recording_stopping(
+        state
+            .screen_recording
+            .as_ref()
+            .is_some_and(|recording| recording.is_stopping),
+    );
+    ui.global::<App>()
         .set_status_message(state.status_message.clone().into());
     ui.global::<App>()
         .set_shell_output(state.shell_output.clone().into());
