@@ -203,6 +203,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "macos")]
     let _native_menu = macos_menu::init()?;
     let app = AppWindow::new()?;
+    app.global::<App>()
+        .set_app_version(env!("CARGO_PKG_VERSION").into());
     #[cfg(target_os = "macos")]
     macos_window::bind(app.window(), apk_drag::handler(&app, intent_tx.clone()));
     let app_weak = app.as_weak();

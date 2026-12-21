@@ -163,6 +163,19 @@ cargo fmt --all -- --check
 打包脚本会自动：
 1. 使用 `cargo-zigbuild` 编译针对 Windows 平台的 Release 优化版 `ikaros.exe`（GUI 子系统，无黑框控制台）；
 2. 自动集成官方配套的 Windows 版 `scrcpy` 与 `adb` 运行时套件（放置于 `tools/scrcpy/`）；
-3. 压缩生成完整的开箱即用 Zip 分发包：`dist/Ikaros-v0.1.0-windows-x64.zip`。
+3. 压缩生成完整的开箱即用 Zip 分发包：`dist/Ikaros-v<版本>-windows-x64.zip`。
 
 解压后直接双击 `ikaros.exe` 即可使用，对方电脑无需预先配置任何 Android SDK 或环境变量。
+
+### 6. 发布 GitHub Release
+
+工作区四个 Crate 的版本号保持一致，macOS 应用信息和两个平台的产物文件名均从 `ikaros-app` 的 Cargo 版本读取。应用内版本号显示在「设置」页底部的「关于」区域。
+
+更新版本并通过 PR 合入 `main` 后，为合并提交创建并推送对应标签，例如：
+
+```bash
+git tag -a v1.0.0 -m "Ikaros v1.0.0"
+git push origin v1.0.0
+```
+
+标签触发 `.github/workflows/release.yml`，分别在 Ubuntu 和 macOS Runner 上构建两个平台。全部构建成功后，Workflow 自动创建同名 GitHub Release，并上传 `Ikaros-v<版本>-windows-x64.zip` 与 `Ikaros-v<版本>-macOS-universal-with-adb-scrcpy.zip`。

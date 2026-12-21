@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust target
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add x86_64-pc-windows-gnu
+
+      - name: Install Zig
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: Install cargo-zigbuild
+        run: cargo install cargo-zigbuild --locked --version 0.24.1
+
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes zip unzip
+
+      - name: Build Windows package
+        run: ./scripts/build_windows_dist.sh
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-package
+          path: dist/Ikaros-v*-windows-x64.zip
+          if-no-files-found: error
+
+  macos:
+    name: macOS Universal
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build macOS package
+        run: ./scripts/build_macos_dist.sh
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-package
+          path: dist/Ikaros-v*-macOS-universal-with-adb-scrcpy.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs:
+      - windows
+      - macos
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-package
+          path: artifacts/windows
+
+      - name: Download macOS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-package
+          path: artifacts/macos
+
+      - name: Create Release and upload packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          windows_package="artifacts/windows/Ikaros-v${version}-windows-x64.zip"
+          macos_package="artifacts/macos/Ikaros-v${version}-macOS-universal-with-adb-scrcpy.zip"
+          test -f "$windows_package"
+          test -f "$macos_package"
+          gh release create "$RELEASE_TAG" "$windows_package" "$macos_package" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Ikaros ${RELEASE_TAG}" \
+            --generate-notes \
+            --latest \
+            --verify-tag
