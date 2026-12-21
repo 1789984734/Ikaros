@@ -181,9 +181,23 @@ pub enum AppIntent {
         remote_apk_path: String,
         package_name: String,
     },
-    /// 安装本地 APK 文件（例如拖拽 APK 释放安装）
-    #[allow(dead_code)]
-    InstallApk(std::path::PathBuf),
+    /// 将一次拖放的本地 APK / APKM 文件作为批次顺序安装
+    InstallPackages(Vec<std::path::PathBuf>),
+    ApkInstallItemStarted {
+        batch_id: u64,
+        index: usize,
+    },
+    ApkInstallItemFinished {
+        batch_id: u64,
+        index: usize,
+        result: Result<(), String>,
+    },
+    ApkInstallBatchFinished {
+        batch_id: u64,
+    },
+    /// 当前安装包完成后取消所有等待中的安装
+    CancelApkInstalls,
+    DismissApkInstallPanel,
 
     // ========== 无线调试交互意图 ==========
     /// 连接一台已开启无线调试的远程设备（ip:port）

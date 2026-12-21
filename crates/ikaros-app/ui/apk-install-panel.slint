@@ -1,0 +1,155 @@
+import { Button, ListView } from "std-widgets.slint";
+import { App } from "app_state.slint";
+
+export component ApkInstallPanel inherits Rectangle {
+    background: #1c202c;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: #3b4259;
+    clip: true;
+
+    TouchArea {
+        scroll-event(event) => { return accept; }
+    }
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            height: 32px;
+            spacing: 12px;
+
+            Text {
+                horizontal-stretch: 1;
+                text: App.apk_install_title;
+                font-size: 17px;
+                font-weight: 700;
+                color: #ffffff;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            if !App.apk_install_running: Button {
+                text: "关闭";
+                clicked => { App.dismiss_apk_install_panel(); }
+            }
+        }
+
+        Text {
+            height: 20px;
+            text: "目标设备: " + App.apk_install_target;
+            font-size: 12px;
+            color: #8b92b0;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        HorizontalLayout {
+            height: 32px;
+            spacing: 12px;
+
+            Text {
+                horizontal-stretch: 1;
+                text: App.apk_install_summary;
+                font-size: 12px;
+                color: #aab1c5;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            if App.apk_install_running: Button {
+                text: App.apk_install_cancel_requested ? "等待当前安装完成" : "取消后续";
+                enabled: !App.apk_install_cancel_requested;
+                clicked => { App.cancel_apk_installs(); }
+            }
+        }
+
+        Rectangle {
+            height: 6px;
+            background: #303549;
+            border-radius: 3px;
+            clip: true;
+
+            Rectangle {
+                x: 0px;
+                width: parent.width * App.apk_install_progress;
+                height: 100%;
+                border-radius: 3px;
+                background: App.apk_install_cancel_requested ? #e5a54b : #4f80ff;
+                animate width { duration: 160ms; }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            min-height: 100px;
+            background: #141722;
+            border-radius: 7px;
+            border-width: 1px;
+            border-color: #2b3044;
+            clip: true;
+
+            ListView {
+                for item in App.apk_install_items: Rectangle {
+                    height: 56px;
+                    background: item.status == 1 ? #202a40 : transparent;
+
+                    VerticalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        padding-top: 7px;
+                        padding-bottom: 6px;
+                        spacing: 4px;
+
+                        HorizontalLayout {
+                            height: 22px;
+                            spacing: 10px;
+
+                            Text {
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                text: item.file_name;
+                                font-size: 13px;
+                                font-weight: 600;
+                                color: item.status == 4 ? #6f768c : #f0f2f8;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+
+                            Text {
+                                width: 58px;
+                                text: item.status == 0 ? "等待" :
+                                      item.status == 1 ? "安装中" :
+                                      item.status == 2 ? "成功" :
+                                      item.status == 3 ? "失败" : "已取消";
+                                font-size: 12px;
+                                font-weight: 600;
+                                color: item.status == 1 ? #72a0ff :
+                                       item.status == 2 ? #52d890 :
+                                       item.status == 3 ? #ff7878 : #858ca3;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        Text {
+                            height: 16px;
+                            text: item.status == 3 && item.error != "" ? item.error : item.path;
+                            font-size: 10px;
+                            color: item.status == 3 ? #e89494 : #697189;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+
+                    Rectangle {
+                        y: parent.height - 1px;
+                        height: 1px;
+                        background: #222738;
+                    }
+                }
+            }
+        }
+    }
+}

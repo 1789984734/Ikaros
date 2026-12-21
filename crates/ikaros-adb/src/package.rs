@@ -1,10 +1,10 @@
-use crate::AdbClient;
+use crate::{shell_quote, AdbClient};
 use async_trait::async_trait;
 use ikaros_domain::{
     AppFilterType, AppInfo, DeviceRepository, DomainError, PackageRepository, SyncRepository,
 };
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub(crate) fn valid_package_name(package: &str) -> bool {
@@ -115,36 +115,16 @@ impl PackageRepository for AdbClient {
         Ok((version_name, version_code))
     }
 
-    /// 安装本地 APK 文件
-    async fn install_apk(&self, serial: &str, local_apk_path: &Path) -> Result<(), DomainError> {
-        let remote_tmp = format!(
-            "/data/local/tmp/ikaros_install_{}.apk",
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_millis()
-        );
-
-        // 1. 利用 ADB Sync 极速推送 APK 到手机临时目录
-        self.push_file(serial, local_apk_path, &remote_tmp, None)
-            .await?;
-
-        // 2. 执行安装命令 (覆盖安装 -r，并支持测试包 -t)
-        let install_cmd = format!("pm install -r -t \"{}\"", remote_tmp);
-        let output = self.execute_shell(serial, &install_cmd).await?;
-
-        // 3. 清理临时 APK
-        let _ = self
-            .execute_shell(serial, &format!("rm -f \"{}\"", remote_tmp))
-            .await;
-
-        if output.contains("Success") {
-            Ok(())
-        } else {
-            Err(DomainError::ShellExecutionFailed(format!(
-                "APK 安装失败: {}",
-                output.trim()
-            )))
+    /// 安装同一个应用的单个 APK 或一组分包 APK
+    async fn install_apks(
+        &self,
+        serial: &str,
+        local_apk_paths: &[PathBuf],
+    ) -> Result<(), DomainError> {
+        match local_apk_paths {
+            [] => Err(DomainError::Other("没有可安装的 APK 文件".into())),
+            [apk_path] => self.install_single_apk(serial, apk_path).await,
+            _ => self.install_split_apks(serial, local_apk_paths).await,
         }
     }
 
@@ -211,7 +191,126 @@ impl PackageRepository for AdbClient {
     }
 }
 
+fn parse_install_session_id(output: &str) -> Option<u64> {
+    output.lines().find_map(|line| {
+        line.trim()
+            .strip_prefix("Success: created install session [")?
+            .strip_suffix(']')?
+            .parse()
+            .ok()
+    })
+}
+
+fn install_command_succeeded(output: &str) -> bool {
+    output
+        .lines()
+        .any(|line| line.trim().starts_with("Success"))
+}
+
+fn package_install_error(action: &str, output: &str) -> DomainError {
+    DomainError::ShellExecutionFailed(format!("{action}: {}", output.trim()))
+}
+
 impl AdbClient {
+    async fn install_single_apk(
+        &self,
+        serial: &str,
+        local_apk_path: &Path,
+    ) -> Result<(), DomainError> {
+        let remote_tmp = format!(
+            "/data/local/tmp/ikaros_install_{}.apk",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_millis()
+        );
+        self.push_file(serial, local_apk_path, &remote_tmp, None)
+            .await?;
+        let install_cmd = format!("pm install -r -t {}", shell_quote(&remote_tmp));
+        let output = self.execute_shell(serial, &install_cmd).await?;
+        let _ = self
+            .execute_shell(serial, &format!("rm -f {}", shell_quote(&remote_tmp)))
+            .await;
+
+        if install_command_succeeded(&output) {
+            Ok(())
+        } else {
+            Err(package_install_error("APK 安装失败", &output))
+        }
+    }
+
+    async fn install_split_apks(
+        &self,
+        serial: &str,
+        local_apk_paths: &[PathBuf],
+    ) -> Result<(), DomainError> {
+        let output = self
+            .execute_shell(serial, "pm install-create -r -t")
+            .await?;
+        let session_id = parse_install_session_id(&output)
+            .ok_or_else(|| package_install_error("APK 分包安装会话创建失败", &output))?;
+        let remote_paths: Vec<String> = (0..local_apk_paths.len())
+            .map(|index| format!("/data/local/tmp/ikaros_install_{session_id}_{index}.apk"))
+            .collect();
+
+        let result = self
+            .write_split_install_session(serial, session_id, local_apk_paths, &remote_paths)
+            .await;
+        if result.is_err() {
+            let _ = self
+                .execute_shell(serial, &format!("pm install-abandon {session_id}"))
+                .await;
+        }
+        self.cleanup_remote_apks(serial, &remote_paths).await;
+        result
+    }
+
+    async fn write_split_install_session(
+        &self,
+        serial: &str,
+        session_id: u64,
+        local_apk_paths: &[PathBuf],
+        remote_paths: &[String],
+    ) -> Result<(), DomainError> {
+        for (index, (local_path, remote_path)) in
+            local_apk_paths.iter().zip(remote_paths.iter()).enumerate()
+        {
+            self.push_file(serial, local_path, remote_path, None)
+                .await?;
+            let split_name = local_path
+                .file_name()
+                .map(|name| name.to_string_lossy())
+                .unwrap_or_else(|| format!("split_{index}.apk").into());
+            let command = format!(
+                "pm install-write {session_id} {} {}",
+                shell_quote(&split_name),
+                shell_quote(remote_path)
+            );
+            let output = self.execute_shell(serial, &command).await?;
+            if !install_command_succeeded(&output) {
+                return Err(package_install_error("APK 分包写入失败", &output));
+            }
+        }
+
+        let output = self
+            .execute_shell(serial, &format!("pm install-commit {session_id}"))
+            .await?;
+        if install_command_succeeded(&output) {
+            Ok(())
+        } else {
+            Err(package_install_error("APK 分包安装失败", &output))
+        }
+    }
+
+    async fn cleanup_remote_apks(&self, serial: &str, remote_paths: &[String]) {
+        let paths = remote_paths
+            .iter()
+            .map(|path| shell_quote(path))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let _ = self.execute_shell(serial, &format!("rm -f {paths}")).await;
+    }
+
     async fn current_user_id(&self, serial: &str) -> Result<u32, DomainError> {
         let output = tokio::time::timeout(
             Duration::from_secs(5),

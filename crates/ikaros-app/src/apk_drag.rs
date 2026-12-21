@@ -1,9 +1,11 @@
-//! 系统文件拖拽安装 APK。
+//! 系统文件拖拽安装 APK / APKM。
 //!
 //! Slint 1.18 的 winit 后端不会把操作系统的文件拖放投递给 `DropArea`，
-//! 因此这里直接消费 winit 的原生窗口事件，复用 MVI 的 `InstallApk` 意图完成安装。
+//! 因此这里直接消费 winit 的原生窗口事件，复用 MVI 的批量安装意图完成安装。
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use i_slint_backend_winit::winit::event::WindowEvent;
 use slint::ComponentHandle;
@@ -11,29 +13,65 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use crate::{App, AppIntent, AppWindow};
 
+const DROP_BATCH_DELAY: Duration = Duration::from_millis(100);
+
+#[derive(Default)]
+struct PendingDrops {
+    generation: u64,
+    paths: Vec<PathBuf>,
+}
+
 /// 把窗口级文件拖放事件转换成悬停反馈与安装意图，由 `macos_window::bind` 统一分发。
 pub fn handler(ui: &AppWindow, tx: UnboundedSender<AppIntent>) -> impl FnMut(&WindowEvent) {
     let ui = ui.as_weak();
+    let pending = Arc::new(Mutex::new(PendingDrops::default()));
     move |event| match event {
         WindowEvent::HoveredFile(path) => {
-            if is_apk(path) {
+            if is_install_package(path) {
                 set_hover(&ui, true);
             }
         }
         WindowEvent::HoveredFileCancelled => set_hover(&ui, false),
         WindowEvent::DroppedFile(path) => {
             set_hover(&ui, false);
-            if is_apk(path) {
-                let _ = tx.send(AppIntent::InstallApk(path.clone()));
+            if is_install_package(path) {
+                queue_drop(&pending, path.clone(), &tx);
             }
         }
         _ => {}
     }
 }
 
-fn is_apk(path: &Path) -> bool {
-    path.extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("apk"))
+fn queue_drop(pending: &Arc<Mutex<PendingDrops>>, path: PathBuf, tx: &UnboundedSender<AppIntent>) {
+    let generation = {
+        let mut pending = pending.lock().unwrap();
+        if !pending.paths.contains(&path) {
+            pending.paths.push(path);
+        }
+        pending.generation = pending.generation.wrapping_add(1);
+        pending.generation
+    };
+    let pending = Arc::clone(pending);
+    let tx = tx.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(DROP_BATCH_DELAY).await;
+        let paths = {
+            let mut pending = pending.lock().unwrap();
+            if pending.generation != generation {
+                return;
+            }
+            std::mem::take(&mut pending.paths)
+        };
+        if !paths.is_empty() {
+            let _ = tx.send(AppIntent::InstallPackages(paths));
+        }
+    });
+}
+
+fn is_install_package(path: &Path) -> bool {
+    path.extension().is_some_and(|extension| {
+        extension.eq_ignore_ascii_case("apk") || extension.eq_ignore_ascii_case("apkm")
+    })
 }
 
 fn set_hover(ui: &slint::Weak<AppWindow>, hovering: bool) {
@@ -47,7 +85,6 @@ mod tests {
     use super::*;
     use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
     use slint::platform::{Platform, PlatformError, WindowAdapter};
-    use std::path::{Path, PathBuf};
     use std::rc::Rc;
 
     struct TestPlatform;
@@ -59,42 +96,73 @@ mod tests {
     }
 
     #[test]
-    fn only_apk_files_are_installed() {
-        assert!(is_apk(Path::new("/tmp/demo.apk")));
-        assert!(is_apk(Path::new("/tmp/demo.APK")));
-        assert!(!is_apk(Path::new("/tmp/demo.zip")));
-        assert!(!is_apk(Path::new("/tmp/apk")));
+    fn apk_and_apkm_files_are_accepted() {
+        assert!(is_install_package(Path::new("/tmp/demo.apk")));
+        assert!(is_install_package(Path::new("/tmp/demo.APK")));
+        assert!(is_install_package(Path::new("/tmp/demo.apkm")));
+        assert!(is_install_package(Path::new("/tmp/demo.APKM")));
+        assert!(!is_install_package(Path::new("/tmp/demo.apks")));
+        assert!(!is_install_package(Path::new("/tmp/demo.zip")));
+        assert!(!is_install_package(Path::new("/tmp/apk")));
     }
 
-    #[test]
-    fn window_drop_events_drive_hover_and_install() {
+    #[tokio::test(start_paused = true)]
+    async fn window_drop_events_drive_hover_and_install() {
         let _ = slint::platform::set_platform(Box::new(TestPlatform));
         let ui = AppWindow::new().unwrap();
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<AppIntent>();
         let mut on_event = handler(&ui, tx);
 
-        // 悬停 APK: 显示全屏释放提示
         on_event(&WindowEvent::HoveredFile("/tmp/demo.apk".into()));
         assert!(ui.global::<App>().get_apk_drag_hover());
-
-        // 拖出窗口: 撤掉提示
         on_event(&WindowEvent::HoveredFileCancelled);
         assert!(!ui.global::<App>().get_apk_drag_hover());
-
-        // 悬停非 APK: 不提示
         on_event(&WindowEvent::HoveredFile("/tmp/demo.zip".into()));
         assert!(!ui.global::<App>().get_apk_drag_hover());
 
-        // 释放 APK: 派发安装意图并收起提示
         on_event(&WindowEvent::DroppedFile("/tmp/demo.apk".into()));
         assert!(!ui.global::<App>().get_apk_drag_hover());
-        match rx.try_recv() {
-            Ok(AppIntent::InstallApk(path)) => assert_eq!(path, PathBuf::from("/tmp/demo.apk")),
-            other => panic!("期望收到 InstallApk 意图, 实际: {other:?}"),
+        tokio::task::yield_now().await;
+        tokio::time::advance(DROP_BATCH_DELAY).await;
+        match rx.recv().await {
+            Some(AppIntent::InstallPackages(paths)) => {
+                assert_eq!(paths, vec![PathBuf::from("/tmp/demo.apk")]);
+            }
+            other => panic!("期望收到 InstallPackages 意图, 实际: {other:?}"),
         }
 
-        // 释放非 APK: 什么也不做
         on_event(&WindowEvent::DroppedFile("/tmp/demo.zip".into()));
+        tokio::task::yield_now().await;
+        assert!(rx.try_recv().is_err());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn consecutive_drop_events_form_one_filtered_batch() {
+        let _ = slint::platform::set_platform(Box::new(TestPlatform));
+        let ui = AppWindow::new().unwrap();
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<AppIntent>();
+        let mut on_event = handler(&ui, tx);
+        let first = PathBuf::from("/tmp/first.apk");
+        let second = PathBuf::from("/tmp/second.APKM");
+
+        for path in [
+            first.clone(),
+            second.clone(),
+            PathBuf::from("/tmp/notes.zip"),
+            first.clone(),
+        ] {
+            on_event(&WindowEvent::DroppedFile(path));
+        }
+        tokio::task::yield_now().await;
+        tokio::time::advance(DROP_BATCH_DELAY - Duration::from_millis(1)).await;
+        tokio::task::yield_now().await;
+        assert!(rx.try_recv().is_err());
+
+        tokio::time::advance(Duration::from_millis(1)).await;
+        match rx.recv().await {
+            Some(AppIntent::InstallPackages(paths)) => assert_eq!(paths, vec![first, second]),
+            other => panic!("期望收到一个批量安装意图, 实际: {other:?}"),
+        }
         assert!(rx.try_recv().is_err());
     }
 }

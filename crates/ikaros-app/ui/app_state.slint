@@ -1,5 +1,5 @@
 // 应用全局状态（SSOT）：Rust MVI Store ↔ 各页组件共用的唯一数据通道
-import { DeviceItemData, FileItemData, AppItemData, ScrcpyTagData, JsonFieldItemData } from "types.slint";
+import { DeviceItemData, FileItemData, AppItemData, ApkInstallItemData, ScrcpyTagData, JsonFieldItemData } from "types.slint";
 import { LogItemData } from "logcat.slint";
 import { PerformanceMetric, PerformanceChart, PerformanceAppOption } from "performance.slint";
 import { LogFilterCompletion } from "log-search.slint";
@@ -74,6 +74,14 @@ export global App {
     in property <string> app_status_text: "就绪";
     // 原生文件拖拽悬停反馈：由 Rust 侧 apk_drag 模块依据窗口拖放事件写入
     in-out property <bool> apk_drag_hover: false;
+    in property <bool> apk_install_visible: false;
+    in property <bool> apk_install_running: false;
+    in property <bool> apk_install_cancel_requested: false;
+    in property <string> apk_install_title: "";
+    in property <string> apk_install_target: "";
+    in property <string> apk_install_summary: "";
+    in property <float> apk_install_progress: 0.0;
+    in property <[ApkInstallItemData]> apk_install_items: [];
     in property <[LogItemData]> log_items: [];
     in property <[bool]> log_selection;
     in property <int> log_selection_count;
@@ -157,6 +165,8 @@ export global App {
     callback clear_app(string);
     callback uninstall_app(string);
     callback extract_apk(string, string);
+    callback cancel_apk_installs();
+    callback dismiss_apk_install_panel();
     callback toggle_logcat();
     callback update_log_entries([LogItemData]);
     callback log_follow_changed(bool);

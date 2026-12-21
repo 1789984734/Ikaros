@@ -136,9 +136,9 @@ async fn test_live_apk_install_flow() {
             .expect("拉取 APK 失败");
         assert!(temp_local_apk.exists(), "本地临时 APK 文件应存在");
 
-        // 2. 调用 install_apk 重新覆盖安装（模拟用户拖拽 APK 释放安装）
-        println!("开始执行 install_apk 模拟拖拽释放覆盖安装...");
-        let install_result = adb.install_apk(serial, &temp_local_apk).await;
+        // 2. 调用 install_apks 重新覆盖安装（模拟用户拖拽 APK 释放安装）
+        println!("开始执行 install_apks 模拟拖拽释放覆盖安装...");
+        let install_result = adb.install_apks(serial, &[temp_local_apk.clone()]).await;
         assert!(
             install_result.is_ok(),
             "APK 安装应返回成功: {:?}",

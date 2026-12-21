@@ -1,7 +1,11 @@
 use super::{AppIntent, AppStore};
+use crate::mvi::state::{ApkInstallBatch, ApkInstallItem, ApkInstallItemStatus};
 use ikaros_domain::{AppFilterType, AppInfo};
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
 use tracing::error;
 
 impl AppStore {
@@ -202,48 +206,214 @@ impl AppStore {
         });
     }
 
-    pub(super) fn on_install_apk(&mut self, apk_path: PathBuf) {
+    pub(super) fn on_install_packages(&mut self, package_paths: Vec<PathBuf>) {
+        if package_paths.is_empty() {
+            return;
+        }
         let serial = self.state.current_serial();
         if serial == "未连接" {
             let _ = self.intent_sender.send(AppIntent::SetStatusMessage {
-                message: "请先连接或选择一台设备再安装 APK".to_string(),
+                message: "请先连接或选择一台设备再安装应用包".to_string(),
                 is_busy: false,
             });
             return;
         }
+        if self
+            .state
+            .apk_install_batch
+            .as_ref()
+            .is_some_and(|batch| batch.is_running)
+        {
+            let message = "已有应用安装批次进行中，请等待完成".to_string();
+            self.state.status_message = message.clone();
+            self.state.app_status_message = message;
+            return;
+        }
 
-        let file_name = apk_path
-            .file_name()
-            .map(|f| f.to_string_lossy().to_string())
-            .unwrap_or_else(|| "app.apk".to_string());
-
-        self.state.is_busy = true;
-        let loading_msg = format!("正在安装 APK: {} ...", file_name);
-        self.state.status_message = loading_msg.clone();
-        self.state.app_status_message = loading_msg;
+        self.next_apk_install_batch_id = self.next_apk_install_batch_id.wrapping_add(1);
+        let batch_id = self.next_apk_install_batch_id;
+        let items = package_paths
+            .iter()
+            .map(|path| ApkInstallItem {
+                file_name: path
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| "app.apk".to_string()),
+                path: path.clone(),
+                status: ApkInstallItemStatus::Pending,
+                error: None,
+            })
+            .collect();
+        self.state.apk_install_batch = Some(ApkInstallBatch {
+            id: batch_id,
+            serial: serial.clone(),
+            items,
+            current_index: None,
+            is_running: true,
+            cancel_requested: false,
+        });
+        let message = format!("准备顺序安装 {} 个安装包...", package_paths.len());
+        self.state.status_message = message.clone();
+        self.state.app_status_message = message;
 
         let usecases = Arc::clone(&self.app_usecases);
         let tx = self.intent_sender.clone();
-        let filter = self.state.app_filter;
-
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.apk_install_cancel = Some(Arc::clone(&cancel));
         tokio::spawn(async move {
-            match usecases.install_apk(&serial, &apk_path).await {
-                Ok(_) => {
-                    let _ = tx.send(AppIntent::SetStatusMessage {
-                        message: format!("🎉 APK 安装成功: {}", file_name),
-                        is_busy: false,
-                    });
-                    // 自动刷新应用列表
-                    let _ = tx.send(AppIntent::LoadPackages(filter));
+            for (index, package_path) in package_paths.into_iter().enumerate() {
+                if cancel.load(Ordering::Relaxed) {
+                    break;
                 }
-                Err(e) => {
-                    error!("APK 安装失败: {}", e);
-                    let _ = tx.send(AppIntent::SetStatusMessage {
-                        message: format!("❌ APK 安装失败: {}", e),
-                        is_busy: false,
-                    });
+                if tx
+                    .send(AppIntent::ApkInstallItemStarted { batch_id, index })
+                    .is_err()
+                {
+                    return;
+                }
+                let result = usecases
+                    .install_package(&serial, &package_path)
+                    .await
+                    .map_err(|error| error.to_string());
+                if tx
+                    .send(AppIntent::ApkInstallItemFinished {
+                        batch_id,
+                        index,
+                        result,
+                    })
+                    .is_err()
+                {
+                    return;
                 }
             }
+            let _ = tx.send(AppIntent::ApkInstallBatchFinished { batch_id });
         });
+    }
+
+    pub(super) fn on_apk_install_item_started(&mut self, batch_id: u64, index: usize) {
+        let Some(batch) = self
+            .state
+            .apk_install_batch
+            .as_mut()
+            .filter(|batch| batch.id == batch_id && batch.is_running)
+        else {
+            return;
+        };
+        let total = batch.items.len();
+        let Some(item) = batch.items.get_mut(index) else {
+            return;
+        };
+        item.status = ApkInstallItemStatus::Installing;
+        batch.current_index = Some(index);
+        let message = format!("正在安装 ({}/{}): {} ...", index + 1, total, item.file_name);
+        self.state.status_message = message.clone();
+        self.state.app_status_message = message;
+    }
+
+    pub(super) fn on_apk_install_item_finished(
+        &mut self,
+        batch_id: u64,
+        index: usize,
+        result: Result<(), String>,
+    ) {
+        let error = result.err();
+        let Some(batch) = self
+            .state
+            .apk_install_batch
+            .as_mut()
+            .filter(|batch| batch.id == batch_id && batch.is_running)
+        else {
+            return;
+        };
+        let total = batch.items.len();
+        let Some(item) = batch.items.get_mut(index) else {
+            return;
+        };
+        item.status = if error.is_some() {
+            ApkInstallItemStatus::Failed
+        } else {
+            ApkInstallItemStatus::Succeeded
+        };
+        item.error = error.clone();
+        let message = match error {
+            Some(error) => {
+                error!("应用安装失败: {}", error);
+                format!("{} 安装失败，将继续后续安装", item.file_name)
+            }
+            None => format!("正在安装: 已完成 {}/{}", batch.settled_count(), total),
+        };
+        self.state.status_message = message.clone();
+        self.state.app_status_message = message;
+    }
+
+    pub(super) fn on_apk_install_batch_finished(&mut self, batch_id: u64) {
+        let Some(batch) = self
+            .state
+            .apk_install_batch
+            .as_mut()
+            .filter(|batch| batch.id == batch_id && batch.is_running)
+        else {
+            return;
+        };
+        if batch.cancel_requested {
+            for item in &mut batch.items {
+                if item.status == ApkInstallItemStatus::Pending {
+                    item.status = ApkInstallItemStatus::Cancelled;
+                }
+            }
+        }
+        batch.is_running = false;
+        batch.current_index = None;
+        self.apk_install_cancel = None;
+
+        let success = batch.success_count();
+        let failed = batch.failed_count();
+        let cancelled = batch.cancelled_count();
+        let message = if cancelled > 0 {
+            format!("应用安装已取消：成功 {success} 个，失败 {failed} 个，取消 {cancelled} 个")
+        } else if failed > 0 {
+            format!("应用批量安装完成：成功 {success} 个，失败 {failed} 个")
+        } else {
+            format!("应用安装完成：{success} 个全部成功")
+        };
+        self.state.status_message = message.clone();
+        self.state.app_status_message = message;
+        if success > 0 {
+            let _ = self
+                .intent_sender
+                .send(AppIntent::LoadPackages(self.state.app_filter));
+        }
+    }
+
+    pub(super) fn on_cancel_apk_installs(&mut self) {
+        let Some(batch) = self
+            .state
+            .apk_install_batch
+            .as_mut()
+            .filter(|batch| batch.is_running)
+        else {
+            return;
+        };
+        if let Some(cancel) = &self.apk_install_cancel {
+            cancel.store(true, Ordering::Relaxed);
+        }
+        batch.cancel_requested = true;
+        let message = format!(
+            "将在当前安装包完成后取消剩余 {} 个任务",
+            batch.pending_count()
+        );
+        self.state.status_message = message.clone();
+        self.state.app_status_message = message;
+    }
+
+    pub(super) fn on_dismiss_apk_install_panel(&mut self) {
+        if self
+            .state
+            .apk_install_batch
+            .as_ref()
+            .is_some_and(|batch| !batch.is_running)
+        {
+            self.state.apk_install_batch = None;
+        }
     }
 }
