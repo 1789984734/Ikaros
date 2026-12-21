@@ -1,6 +1,7 @@
 export { Palette } from "std-widgets.slint";
 import { Button } from "controls.slint";
-import { GlassSurface, Theme } from "theme.slint";
+import { GlassSurface, Theme, WindowMaterial } from "theme.slint";
+export { WindowMaterial }
 import { PerformancePanel } from "performance.slint";
 export { PerformanceMetric, PerformanceChart, PerformanceAppOption } from "performance.slint";
 export { LogItemData } from "logcat.slint";
@@ -33,7 +34,7 @@ export struct GlassLayout {
 
 export component AppWindow inherits Window {
     in property <bool> unified-titlebar: false;
-    in property <bool> native-glass: false;
+    in property <WindowMaterial> material: WindowMaterial.fallback;
     out property <GlassLayout> glass-layout: {
         inset: 8px, sidebar-width: 218px, radius: 24px, trailing: 24px,
         top: 17px, toolbar-width: 196px, toolbar-height: 36px,
@@ -43,9 +44,10 @@ export component AppWindow inherits Window {
     preferred-height: 740px;
     min-width: 850px;
     min-height: 550px;
-    background: root.native-glass ? transparent : Theme.canvas;
+    background: root.material == WindowMaterial.fallback ? Theme.canvas : transparent;
 
-    if !root.native-glass: Rectangle { background: Theme.backdrop; }
+    if root.material == WindowMaterial.fallback: Rectangle { background: Theme.backdrop; }
+    if root.material == WindowMaterial.windows-backdrop: Rectangle { background: Theme.window-tint; }
 
     sidebar := Sidebar {
         x: root.glass-layout.inset;
@@ -54,7 +56,7 @@ export component AppWindow inherits Window {
         height: parent.height - 2 * self.y;
         border-radius: root.glass-layout.radius;
         unified-titlebar: root.unified-titlebar;
-        native: root.native-glass;
+        material: root.material;
     }
 
     VerticalLayout {
@@ -78,7 +80,7 @@ export component AppWindow inherits Window {
             GlassSurface {
                 width: root.glass-layout.toolbar-width;
                 border-radius: self.height / 2;
-                native: root.native-glass;
+                material: root.material;
                 HorizontalLayout {
                     padding-left: 14px;
                     padding-right: 3px;

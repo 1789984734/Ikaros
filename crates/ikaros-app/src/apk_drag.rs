@@ -21,18 +21,6 @@ struct PendingDrops {
     paths: Vec<PathBuf>,
 }
 
-/// winit 每个窗口只有一个事件过滤器。macOS 由 `macos_window::bind` 转发事件。
-#[cfg(target_os = "windows")]
-pub fn bind(ui: &AppWindow, tx: UnboundedSender<AppIntent>) {
-    use i_slint_backend_winit::{EventResult, WinitWindowAccessor};
-
-    let mut on_event = handler(ui, tx);
-    ui.window().on_winit_window_event(move |_, event| {
-        on_event(event);
-        EventResult::Propagate
-    });
-}
-
 /// 把窗口级文件拖放事件转换成悬停反馈与安装意图。
 pub fn handler(ui: &AppWindow, tx: UnboundedSender<AppIntent>) -> impl FnMut(&WindowEvent) {
     let ui = ui.as_weak();

@@ -37,6 +37,8 @@ mod scrcpy_recovery;
 mod scrcpy_tags;
 mod scrcpy_ui;
 mod ui_bindings;
+#[cfg(target_os = "windows")]
+mod windows_backdrop;
 use mvi::{AppIntent, AppStore, AppViewState};
 
 slint::include_modules!();
@@ -208,7 +210,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "macos")]
     macos_window::bind(&app, apk_drag::handler(&app, intent_tx.clone()));
     #[cfg(target_os = "windows")]
-    apk_drag::bind(&app, intent_tx.clone());
+    windows_backdrop::bind(&app, apk_drag::handler(&app, intent_tx.clone()));
     let app_weak = app.as_weak();
     // 启动时恢复持久化的应用配置（外部 scrcpy 本体路径），若未配置或失效则自动探测
     {

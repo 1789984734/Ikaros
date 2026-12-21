@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use crate::{AppWindow, GlassLayout};
+use crate::{AppWindow, GlassLayout, WindowMaterial};
 use i_slint_backend_winit::{winit, EventResult, WinitWindowAccessor};
 use objc2::rc::Retained;
 use objc2::MainThreadOnly;
@@ -40,7 +40,9 @@ pub fn bind(app: &AppWindow, mut on_event: impl FnMut(&winit::event::WindowEvent
         .is_ok();
     // 在 winit 创建表面前请求透明通道，软件渲染器使用完整的 Slint 背景。
     let use_glass = gpu_renderer && objc2::available!(macos = 26.0);
-    app.set_native_glass(use_glass);
+    if use_glass {
+        app.set_material(WindowMaterial::LiquidGlass);
+    }
     let layout = use_glass.then(|| app.get_glass_layout());
 
     // Slint creates the native window only after its event loop starts.
@@ -50,8 +52,10 @@ pub fn bind(app: &AppWindow, mut on_event: impl FnMut(&winit::event::WindowEvent
                 .with_winit_window(|w| init_window(w, layout.as_ref()))
                 .flatten()
             {
-                if let Some(app) = app_weak.upgrade() {
-                    app.set_native_glass(installed);
+                if !installed {
+                    if let Some(app) = app_weak.upgrade() {
+                        app.set_material(WindowMaterial::Fallback);
+                    }
                 }
                 *metal_layer.borrow_mut() = found_layer;
                 initialized = true;

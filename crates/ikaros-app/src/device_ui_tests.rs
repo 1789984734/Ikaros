@@ -97,6 +97,37 @@ fn every_tab_follows_appearance_changes_at_minimum_size() {
 }
 
 #[test]
+fn window_material_keeps_glass_translucent_and_content_opaque() {
+    use crate::WindowMaterial;
+    use slint::platform::software_renderer::PremultipliedRgbaColor;
+
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = AppWindow::new().unwrap();
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(850, 550));
+    let render_alpha = |material| {
+        ui.set_material(material);
+        let mut pixels = vec![PremultipliedRgbaColor::default(); 850 * 550];
+        window.request_redraw();
+        window.draw_if_needed(|renderer| {
+            renderer.render(&mut pixels, 850);
+        });
+        // 窗口留白、侧栏、设备工具栏、概览卡片。取样点避开图标和文字。
+        [(450, 12), (114, 18), (755, 24), (420, 92)].map(|(x, y)| pixels[y * 850 + x].alpha)
+    };
+    for scheme in [ColorScheme::Light, ColorScheme::Dark] {
+        ui.global::<Palette>().set_color_scheme(scheme);
+        let [base, sidebar, toolbar, card] = render_alpha(WindowMaterial::WindowsBackdrop);
+        assert!(base > 0 && base < sidebar && sidebar < 255);
+        assert!(base < toolbar && toolbar < 255);
+        assert_eq!(card, 255);
+        assert_eq!(render_alpha(WindowMaterial::LiquidGlass), [0, 0, 0, 255]);
+        assert_eq!(render_alpha(WindowMaterial::Fallback), [255; 4]);
+    }
+}
+
+#[test]
 fn sidebar_and_segmented_filter_dispatch_at_minimum_size() {
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();

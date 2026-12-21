@@ -1,0 +1,129 @@
+//! 在 Slint 的透明 OpenGL 表面下使用 Windows 桌面窗口管理器合成的背景。
+
+use crate::{AppWindow, WindowMaterial};
+use i_slint_backend_winit::winit::{
+    event::WindowEvent,
+    window::{Theme, Window},
+};
+use i_slint_backend_winit::{EventResult, WinitWindowAccessor};
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use slint::{ComponentHandle, RenderingState};
+use windows_sys::Win32::{
+    Foundation::HWND,
+    Graphics::Dwm::{
+        DwmExtendFrameIntoClientArea, DwmSetWindowAttribute, DWMSBT_AUTO, DWMSBT_MAINWINDOW,
+        DWMSBT_TRANSIENTWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE,
+        DWMWINDOWATTRIBUTE,
+    },
+    UI::{
+        Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW},
+        Controls::MARGINS,
+        WindowsAndMessaging::{SystemParametersInfoW, SPI_GETHIGHCONTRAST},
+    },
+};
+
+pub fn bind(app: &AppWindow, mut on_event: impl FnMut(&WindowEvent) + 'static) {
+    let ui = app.as_weak();
+    // 首帧开始时 HWND 已创建。软件渲染器不支持此通知，保留不透明背景。
+    let gpu = app
+        .window()
+        .set_rendering_notifier(move |state, _| {
+            if matches!(state, RenderingState::RenderingSetup) {
+                refresh(&ui);
+            }
+        })
+        .is_ok();
+
+    // winit 只保留一个窗口事件过滤器，所有拖放事件仍转交给安装处理器。
+    let ui = app.as_weak();
+    app.window().on_winit_window_event(move |_, event| {
+        if gpu
+            && matches!(
+                event,
+                WindowEvent::Focused(_) | WindowEvent::ThemeChanged(_)
+            )
+        {
+            refresh(&ui);
+        }
+        on_event(event);
+        EventResult::Propagate
+    });
+}
+
+fn refresh(ui: &slint::Weak<AppWindow>) {
+    let Some(app) = ui.upgrade() else { return };
+    let enabled = app
+        .window()
+        .with_winit_window(apply_backdrop)
+        .unwrap_or(false);
+    app.set_material(if enabled {
+        WindowMaterial::WindowsBackdrop
+    } else {
+        WindowMaterial::Fallback
+    });
+}
+
+fn apply_backdrop(window: &Window) -> bool {
+    let Ok(handle) = window.window_handle() else {
+        return false;
+    };
+    let RawWindowHandle::Win32(win32) = handle.as_raw() else {
+        return false;
+    };
+    let hwnd = win32.hwnd.get() as HWND;
+    let dark = window.theme() == Some(Theme::Dark);
+    set_attribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, i32::from(dark));
+
+    // 前台使用 Desktop Acrylic，失焦或 Acrylic 不可用时使用 Mica。
+    // 旧版系统不支持 SYSTEMBACKDROP_TYPE，只有 DWM 设置成功才露出底层。
+    let enabled = !high_contrast()
+        && ((window.has_focus()
+            && set_attribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_TRANSIENTWINDOW))
+            || set_attribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_MAINWINDOW));
+    if enabled && extend_frame(hwnd, -1) {
+        return true;
+    }
+    set_attribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_AUTO);
+    extend_frame(hwnd, 0);
+    false
+}
+
+fn set_attribute(hwnd: HWND, attribute: DWMWINDOWATTRIBUTE, value: i32) -> bool {
+    // SAFETY: HWND 来自当前 UI 线程的窗口借用，使用的 BOOL 和枚举均为 32 位。
+    unsafe {
+        DwmSetWindowAttribute(
+            hwnd,
+            attribute as u32,
+            std::ptr::from_ref(&value).cast(),
+            size_of::<i32>() as u32,
+        ) >= 0
+    }
+}
+
+fn extend_frame(hwnd: HWND, width: i32) -> bool {
+    let margins = MARGINS {
+        cxLeftWidth: width,
+        cxRightWidth: width,
+        cyTopHeight: width,
+        cyBottomHeight: width,
+    };
+    // SAFETY: DWM 在调用期间读取有效的 MARGINS，不保留指针。
+    unsafe { DwmExtendFrameIntoClientArea(hwnd, &margins) >= 0 }
+}
+
+fn high_contrast() -> bool {
+    let mut settings = HIGHCONTRASTW {
+        cbSize: size_of::<HIGHCONTRASTW>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: 输出缓冲区的大小与 SPI_GETHIGHCONTRAST 要求的结构一致。
+    let success = unsafe {
+        SystemParametersInfoW(
+            SPI_GETHIGHCONTRAST,
+            settings.cbSize,
+            std::ptr::from_mut(&mut settings).cast(),
+            0,
+        )
+    };
+    success == 0 || settings.dwFlags & HCF_HIGHCONTRASTON != 0
+}

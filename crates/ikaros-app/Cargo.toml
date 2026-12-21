@@ -37,6 +37,15 @@ slint = { workspace = true, features = ["renderer-femtovg"] }
 
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 i-slint-backend-winit = { version = "=1.18.1", default-features = false, features = ["muda"] }
+raw-window-handle = "0.6"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Graphics_Dwm",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Controls",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 slint = { workspace = true, features = ["renderer-femtovg-wgpu"] }
@@ -47,7 +56,6 @@ objc2-core-foundation = { version = "0.3.2", default-features = false, features 
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGColorSpace", "CGWindow"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "CALayer", "CAMetalLayer", "objc2-core-graphics"] }
-raw-window-handle = "0.6"
 
 [build-dependencies]
 slint-build = { workspace = true }

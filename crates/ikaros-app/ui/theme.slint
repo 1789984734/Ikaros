@@ -1,5 +1,7 @@
 import { Palette, ScrollView } from "std-widgets.slint";
 
+export enum WindowMaterial { fallback, liquid-glass, windows-backdrop }
+
 // 绑定系统主题。无外观信息的后端沿用 Ikaros 的深色模式。
 export global Theme {
     out property <bool> dark: Palette.color-scheme != ColorScheme.light;
@@ -31,6 +33,13 @@ export global Theme {
         ? @linear-gradient(145deg, #233751 0%, #1c202a 32%, #191a20 68%, #26253a 100%)
         : @linear-gradient(145deg, #c2ddfd 0%, #f2f6fd 38%, #f6f7fb 72%, #e8ebfa 100%);
     out property <color> glass: dark ? #656e866e : #ffffff95;
+    // DWM 在整个客户区合成材质，透明色层保留系统背景与侧栏的层次。
+    out property <brush> window-tint: dark
+        ? @linear-gradient(145deg, #39689b32 0%, #15192625 50%, #564a8322 100%)
+        : @linear-gradient(145deg, #86bcff45 0%, #ffffff12 45%, #adaff324 100%);
+    out property <brush> glass-tint: dark
+        ? @linear-gradient(140deg, #b1cfff36 0%, #7793c61a 55%, #bed8ff24 100%)
+        : @linear-gradient(140deg, #ffffff96 0%, #ffffff42 55%, #eaf5ff76 100%);
     out property <color> rim: dark ? #ffffff38 : #ffffffce;
     // Cupertino 的滚动条覆盖在视口上，给正文单独留出右侧空间。
     out property <length> scroll-gutter: 14px;
@@ -40,10 +49,12 @@ export global Theme {
     out property <length> field-radius: 10px;
 }
 
-// 玻璃只用于悬浮操作区。原生视图位于透明的 Slint 表面后面。
+// AppKit 提供完整的圆角玻璃视图，Windows 由 Slint 在系统材质上绘制边缘。
 export component GlassSurface inherits Rectangle {
-    in property <bool> native;
-    background: root.native ? transparent : Theme.glass;
+    in property <WindowMaterial> material;
+    private property <bool> native: root.material == WindowMaterial.liquid-glass;
+    background: root.native ? transparent
+        : root.material == WindowMaterial.windows-backdrop ? Theme.glass-tint : Theme.glass;
     border-width: root.native ? 0px : 1px;
     border-color: Theme.rim;
     drop-shadow-color: root.native ? transparent : Theme.shadow;
