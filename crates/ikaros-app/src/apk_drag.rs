@@ -21,7 +21,19 @@ struct PendingDrops {
     paths: Vec<PathBuf>,
 }
 
-/// 把窗口级文件拖放事件转换成悬停反馈与安装意图，由 `macos_window::bind` 统一分发。
+/// winit 每个窗口只有一个事件过滤器。macOS 由 `macos_window::bind` 转发事件。
+#[cfg(target_os = "windows")]
+pub fn bind(ui: &AppWindow, tx: UnboundedSender<AppIntent>) {
+    use i_slint_backend_winit::{EventResult, WinitWindowAccessor};
+
+    let mut on_event = handler(ui, tx);
+    ui.window().on_winit_window_event(move |_, event| {
+        on_event(event);
+        EventResult::Propagate
+    });
+}
+
+/// 把窗口级文件拖放事件转换成悬停反馈与安装意图。
 pub fn handler(ui: &AppWindow, tx: UnboundedSender<AppIntent>) -> impl FnMut(&WindowEvent) {
     let ui = ui.as_weak();
     let pending = Arc::new(Mutex::new(PendingDrops::default()));
@@ -133,6 +145,46 @@ mod tests {
 
         on_event(&WindowEvent::DroppedFile("/tmp/demo.zip".into()));
         tokio::task::yield_now().await;
+        assert!(rx.try_recv().is_err());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn explorer_drag_preserves_paths_and_discards_cancelled_files() {
+        let _ = slint::platform::set_platform(Box::new(TestPlatform));
+        let ui = AppWindow::new().unwrap();
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let mut on_event = handler(&ui, tx);
+
+        on_event(&WindowEvent::HoveredFile(r"C:\下载\取消安装.apk".into()));
+        assert!(ui.global::<App>().get_apk_drag_hover());
+        on_event(&WindowEvent::HoveredFileCancelled);
+        assert!(!ui.global::<App>().get_apk_drag_hover());
+        assert!(tokio::time::timeout(DROP_BATCH_DELAY * 2, rx.recv())
+            .await
+            .is_err());
+
+        let apk = PathBuf::from(r"C:\下载\应用 测试.ApK");
+        let apkm = PathBuf::from(r"C:\下载\分包 版本.APKM");
+        let files = [
+            apk.clone(),
+            apkm.clone(),
+            PathBuf::from(r"C:\下载\说明.txt"),
+        ];
+        for file in &files {
+            on_event(&WindowEvent::HoveredFile(file.clone()));
+        }
+        assert!(ui.global::<App>().get_apk_drag_hover());
+        for file in files {
+            on_event(&WindowEvent::DroppedFile(file));
+        }
+        assert!(!ui.global::<App>().get_apk_drag_hover());
+        let intent = tokio::time::timeout(Duration::from_secs(1), rx.recv())
+            .await
+            .unwrap();
+        match intent {
+            Some(AppIntent::InstallPackages(paths)) => assert_eq!(paths, vec![apk, apkm]),
+            other => panic!("期望收到资源管理器拖入的安装包, 实际: {other:?}"),
+        }
         assert!(rx.try_recv().is_err());
     }
 

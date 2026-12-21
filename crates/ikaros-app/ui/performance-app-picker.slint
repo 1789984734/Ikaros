@@ -1,3 +1,5 @@
+import { FieldPreview } from "controls.slint";
+import { Theme } from "theme.slint";
 import { ListView } from "std-widgets.slint";
 
 export struct PerformanceAppOption {
@@ -37,10 +39,10 @@ export component PerformanceAppPicker inherits Rectangle {
     min-width: 0px;
     preferred-width: 0px;
     horizontal-stretch: 1;
-    border-radius: 6px;
-    background: root.enabled ? #191b24 : #1d202c;
+    border-radius: Theme.field-radius;
+    background: root.enabled ? Theme.field : Theme.inset;
     border-width: 1px;
-    border-color: root.dropdown_open || input.has-focus ? #4f80ff : #313548;
+    border-color: root.dropdown_open || input.has-focus ? Theme.blue : Theme.edge;
     forward-focus: input;
 
     pure function display-text() -> string {
@@ -184,18 +186,12 @@ export component PerformanceAppPicker inherits Rectangle {
         height: parent.height;
         clip: true;
 
-        Text {
-            width: parent.width;
-            height: parent.height;
-            text: input.text == "" && input.preedit-text == ""
-                ? (root.enabled ? "仅查看设备整体 · 点击选择应用或输入包名筛选" : "请先连接并选择设备")
-                : "";
-            color: root.enabled ? #8b95b0 : #646c84;
-            font-size: 13px;
-            horizontal-alignment: left;
-            vertical-alignment: center;
-            overflow: elide;
-            accessible-role: none;
+        preview := FieldPreview {
+            value: input.text;
+            focused: input.has-focus;
+            composing: input.preedit-text != "";
+            placeholder: root.enabled ? "仅查看设备整体 · 点击选择应用或输入包名筛选" : "请先连接并选择设备";
+            placeholder-color: root.enabled ? Theme.secondary : Theme.disabled;
         }
 
         ContextMenuArea {
@@ -220,10 +216,10 @@ export component PerformanceAppPicker inherits Rectangle {
                 text: root.display-text();
                 enabled: root.enabled;
                 single-line: true;
-                color: root.enabled ? #ffffff : #6c748c;
+                color: preview.showing-value ? transparent : root.enabled ? Theme.ink : Theme.disabled;
                 font-size: 13px;
                 vertical-alignment: center;
-                selection-background-color: #3a5285;
+                selection-background-color: Theme.action;
                 selection-foreground-color: #ffffff;
                 accessible-label: "选择或筛选监控应用";
                 accessible-placeholder-text: "点击选择应用或输入名称、包名筛选";
@@ -323,8 +319,8 @@ export component PerformanceAppPicker inherits Rectangle {
         y: 4px;
         width: 24px;
         height: parent.height - 8px;
-        border-radius: 4px;
-        background: clear-touch.has-hover ? #2a3045 : transparent;
+        border-radius: 7px;
+        background: clear-touch.has-hover ? Theme.hover : transparent;
         accessible-role: button;
         accessible-label: root.filtering ? "清空筛选词" : "清除应用监控，切回设备整体";
         accessible-action-default => { root.clear-input(); }
@@ -335,7 +331,7 @@ export component PerformanceAppPicker inherits Rectangle {
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             source: @image-url("icons/close.svg");
-            colorize: clear-touch.has-hover ? #ffffff : #939bb4;
+            colorize: clear-touch.has-hover ? Theme.ink : Theme.secondary;
             image-fit: contain;
             accessible-role: none;
         }
@@ -351,8 +347,8 @@ export component PerformanceAppPicker inherits Rectangle {
         y: 4px;
         width: 26px;
         height: parent.height - 8px;
-        border-radius: 4px;
-        background: root.enabled && toggle-touch.has-hover ? #2a3045 : transparent;
+        border-radius: 7px;
+        background: root.enabled && toggle-touch.has-hover ? Theme.hover : transparent;
         accessible-role: button;
         accessible-label: root.dropdown_open ? "收起应用列表" : "展开应用列表";
         accessible-enabled: root.enabled;
@@ -373,7 +369,7 @@ export component PerformanceAppPicker inherits Rectangle {
             viewbox-height: 6;
             commands: root.dropdown_open ? "M 1 5 L 5 1 L 9 5" : "M 1 1 L 5 5 L 9 1";
             fill: transparent;
-            stroke: root.enabled ? (toggle-touch.has-hover ? #ffffff : #939bb4) : #5b637a;
+            stroke: root.enabled ? (toggle-touch.has-hover ? Theme.ink : Theme.secondary) : Theme.disabled;
             stroke-width: 1.5px;
             stroke-line-cap: round;
             stroke-line-join: round;
@@ -397,40 +393,40 @@ export component PerformanceAppPicker inherits Rectangle {
         x: 0px;
         y: root.height + 4px;
         width: root.width;
-        height: root.list_height + 37px;
-        border-radius: 6px;
+        height: picker-content.preferred-height;
+        border-radius: Theme.field-radius;
         border-width: 1px;
-        border-color: #414963;
-        background: #242838;
+        border-color: Theme.divider;
+        background: Theme.surface;
         drop-shadow-blur: 16px;
-        drop-shadow-color: #00000080;
+        drop-shadow-color: Theme.shadow;
         drop-shadow-offset-y: 4px;
 
-        VerticalLayout {
+        picker-content := VerticalLayout {
             padding: 4px;
             spacing: 2px;
 
             if root.visible_options.length > 0: ListView {
-                height: root.list_height;
+                height: root.list_height + 2 * Theme.scroll-inset;
                 content-y <=> root.list_scroll_y;
                 horizontal-scrollbar-policy: always-off;
 
                 for option[index] in root.visible_options: Rectangle {
                     height: root.item_height;
-                    border-radius: 4px;
-                    background: root.highlighted == index || item-touch.has-hover ? #3a4260 : transparent;
+                    border-radius: 7px;
+                    background: root.highlighted == index || item-touch.has-hover ? Theme.selection : transparent;
                     accessible-role: button;
                     accessible-label: option.subtitle != "" ? option.title + " " + option.subtitle : option.title;
                     accessible-action-default => { root.commit-option(index); }
 
                     HorizontalLayout {
                         padding-left: 10px;
-                        padding-right: 10px;
+                        padding-right: root.visible_options.length * root.item_height > root.list_height ? Theme.scroll-gutter + 4px : 10px;
                         spacing: 8px;
 
                         if option.is_custom: Text {
                             text: option.title;
-                            color: #6ea0ff;
+                            color: Theme.blue;
                             font-size: 12px;
                             font-weight: 600;
                             vertical-alignment: center;
@@ -439,7 +435,7 @@ export component PerformanceAppPicker inherits Rectangle {
 
                         if !option.is_custom && option.subtitle != "": Text {
                             text: option.title;
-                            color: #ffffff;
+                            color: Theme.ink;
                             font-size: 13px;
                             vertical-alignment: center;
                             overflow: elide;
@@ -449,7 +445,7 @@ export component PerformanceAppPicker inherits Rectangle {
 
                         if !option.is_custom && option.subtitle != "": Text {
                             text: "· " + option.subtitle;
-                            color: #8c96b2;
+                            color: Theme.secondary;
                             font-size: 12px;
                             vertical-alignment: center;
                             overflow: elide;
@@ -459,7 +455,7 @@ export component PerformanceAppPicker inherits Rectangle {
 
                         if option.is_custom: Text {
                             text: option.subtitle;
-                            color: #ffffff;
+                            color: Theme.ink;
                             font-size: 13px;
                             vertical-alignment: center;
                             overflow: elide;
@@ -469,7 +465,7 @@ export component PerformanceAppPicker inherits Rectangle {
 
                         if !option.is_custom && option.subtitle == "": Text {
                             text: option.title;
-                            color: option.package == "" ? #d7e1ff : #edf0fa;
+                            color: Theme.ink;
                             font-size: 13px;
                             vertical-alignment: center;
                             overflow: elide;
@@ -479,7 +475,7 @@ export component PerformanceAppPicker inherits Rectangle {
 
                         if option.package == root.selected_package: Text {
                             text: "✓";
-                            color: #58d8a8;
+                            color: Theme.positive;
                             font-size: 12px;
                             font-weight: 600;
                             vertical-alignment: center;
@@ -487,6 +483,7 @@ export component PerformanceAppPicker inherits Rectangle {
                         }
                     }
 
+                    if option.package != "": Tooltip { text: @markdown("\{root.option-display-text(option)}"); }
                     item-touch := TouchArea {
                         mouse-cursor: pointer;
                         clicked => { root.commit-option(index); }
@@ -498,7 +495,7 @@ export component PerformanceAppPicker inherits Rectangle {
                 height: 44px;
                 Text {
                     text: "未找到匹配的应用，可直接输入完整包名";
-                    color: #818ba5;
+                    color: Theme.muted;
                     font-size: 12px;
                     horizontal-alignment: center;
                     vertical-alignment: center;
@@ -507,7 +504,7 @@ export component PerformanceAppPicker inherits Rectangle {
 
             Rectangle {
                 height: 1px;
-                background: #2f354a;
+                background: Theme.divider;
             }
 
             HorizontalLayout {
@@ -520,7 +517,7 @@ export component PerformanceAppPicker inherits Rectangle {
                     text: root.filtering
                         ? (root.visible_options.length == 0 ? "无匹配结果" : "匹配 " + root.visible_options.length + " 项")
                         : "共 " + root.visible_options.length + " 项";
-                    color: #818ba5;
+                    color: Theme.muted;
                     font-size: 11px;
                     vertical-alignment: center;
                 }
@@ -529,7 +526,7 @@ export component PerformanceAppPicker inherits Rectangle {
 
                 Text {
                     text: "↑↓ 选择 · Enter 确认 · Esc 收起";
-                    color: #818ba5;
+                    color: Theme.muted;
                     font-size: 11px;
                     vertical-alignment: center;
                     overflow: elide;

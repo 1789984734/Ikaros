@@ -1,173 +1,111 @@
-import { Button, CheckBox, ComboBox, LineEdit } from "std-widgets.slint";
+import { Theme, PageScroll, Surface, Heading } from "theme.slint";
+import { Button, LineEdit } from "controls.slint";
+import { Switch, ComboBox } from "std-widgets.slint";
 import { App } from "app_state.slint";
 import { ArgTag } from "scrcpy-tag.slint";
 import { ScrcpyParameterHelp } from "scrcpy-parameter-help.slint";
 
-export component ScrcpyTab inherits VerticalLayout {
-    spacing: 12px;
+component VideoOption inherits HorizontalLayout {
+    in property <string> title;
+    in property <[string]> choices;
+    in-out property <int> index;
+    height: 34px;
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    spacing: 8px;
+    Text {
+        width: 60px;
+        text: root.title;
+        color: Theme.ink;
+        font-size: 13px;
+        vertical-alignment: center;
+    }
+    ComboBox {
+        model: root.choices;
+        min-width: 0px;
+        horizontal-stretch: 1;
+        current-index <=> root.index;
+        selected => { App.scrcpy_preferences_changed(); }
+    }
+}
 
-    HorizontalLayout {
-        spacing: 10px;
-
-        Button {
-            text: App.mirroring_phase == 1 || App.mirroring_phase == 2
-                ? "⏹️ 停止投屏启动"
-                : App.is_mirroring
-                    ? "⏹️ 停止当前设备投屏"
-                    : "▶️ 一键启动投屏";
-            clicked => {
-                if (App.is_mirroring) {
-                    App.stop_mirroring();
-                } else {
-                    App.start_mirroring();
-                }
+component VideoOptions inherits Surface {
+    height: content.preferred-height;
+    content := VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 28px;
+            VideoOption {
+                title: "分辨率";
+                choices: ["不限制", "640", "800", "1024", "1280", "1920"];
+                index <=> App.scrcpy_max_size;
+            }
+            VideoOption {
+                title: "帧率";
+                choices: ["默认", "30 fps", "60 fps", "90 fps", "120 fps"];
+                index <=> App.scrcpy_max_fps;
             }
         }
-
-        Text {
-            min-width: 0px;
-            preferred-width: 0px;
-            horizontal-stretch: 1;
-            wrap: word-wrap;
-            text: App.mirroring_phase == 1
-                ? (App.scrcpy_using_fallback ? "🟡 正在切换到 H.264 并等待投屏窗口打开..." : "🟡 正在启动投屏，等待设备响应与窗口打开...")
-                : App.mirroring_phase == 2
-                    ? "🟠 投屏窗口长时间未出现，可能卡在 ADB 连接或推包阶段，请检查设备 USB/ADB 连接或点击停止重试"
-                    : App.is_mirroring
-                        ? (App.scrcpy_using_fallback ? "🟢 当前设备已自动切换到 H.264" : "🟢 当前设备正在投屏，切换设备可保留此窗口")
-                        : App.mirroring_error != ""
-                            ? "🔴 投屏异常退出：" + App.mirroring_error
-                            : "⚪ 当前设备未在投屏";
-            vertical-alignment: center;
-            font-size: 13px;
-            color: App.mirroring_phase == 1
-                ? #f2cc60
-                : App.mirroring_phase == 2
-                    ? #ffa657
-                    : App.is_mirroring
-                        ? #7ee787
-                        : App.mirroring_error != ""
-                            ? #ff7b72
-                            : #8b92b0;
+        HorizontalLayout {
+            spacing: 28px;
+            VideoOption {
+                title: "码率";
+                choices: ["默认", "4 Mbps", "8 Mbps", "16 Mbps", "32 Mbps"];
+                index <=> App.scrcpy_bit_rate;
+            }
+            VideoOption {
+                title: "编码";
+                choices: ["默认", "H.264", "H.265", "AV1"];
+                index <=> App.scrcpy_codec;
+            }
+        }
+        Rectangle { height: 1px; background: Theme.divider; }
+        HorizontalLayout {
+            spacing: 28px;
+            Switch {
+                min-width: 0px;
+                preferred-width: 0px;
+                horizontal-stretch: 1;
+                text: "转发音频";
+                checked <=> App.scrcpy_audio;
+                toggled => { App.scrcpy_preferences_changed(); }
+            }
+            Switch {
+                min-width: 0px;
+                preferred-width: 0px;
+                horizontal-stretch: 1;
+                text: "投屏期间屏幕常亮";
+                checked <=> App.scrcpy_stay_awake;
+                toggled => { App.scrcpy_preferences_changed(); }
+            }
         }
     }
+}
 
-    HorizontalLayout {
-        spacing: 8px;
-
-        Text {
-            width: 76px;
-            text: "视频参数";
-            vertical-alignment: center;
-            font-size: 13px;
-            color: #8b92b0;
+component CustomArguments inherits Surface {
+    height: content.preferred-height;
+    content := VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 10px;
+            LineEdit {
+                text <=> App.scrcpy_extra_args;
+                placeholder-text: "用空格分隔参数，如 --new-display=1920x1080 --turn-screen-off";
+                edited => { App.scrcpy_extra_args_changed(); }
+            }
+            Button {
+                text: "存为标签";
+                clicked => { App.add_scrcpy_tag(); }
+            }
         }
-
-        ComboBox {
-            model: ["分辨率: 不限制", "分辨率: 640", "分辨率: 800", "分辨率: 1024", "分辨率: 1280", "分辨率: 1920"];
-            min-width: 100px;
-            preferred-width: 0px;
-            horizontal-stretch: 1;
-            current-index <=> App.scrcpy_max_size;
-            selected => { App.scrcpy_preferences_changed(); }
-        }
-
-        ComboBox {
-            model: ["帧率: 默认", "帧率: 30", "帧率: 60", "帧率: 90", "帧率: 120"];
-            min-width: 100px;
-            preferred-width: 0px;
-            horizontal-stretch: 1;
-            current-index <=> App.scrcpy_max_fps;
-            selected => { App.scrcpy_preferences_changed(); }
-        }
-
-        ComboBox {
-            model: ["码率: 默认", "码率: 4M", "码率: 8M", "码率: 16M", "码率: 32M"];
-            min-width: 100px;
-            preferred-width: 0px;
-            horizontal-stretch: 1;
-            current-index <=> App.scrcpy_bit_rate;
-            selected => { App.scrcpy_preferences_changed(); }
-        }
-
-        ComboBox {
-            model: ["编码: 默认", "编码: h264", "编码: h265", "编码: av1"];
-            min-width: 100px;
-            preferred-width: 0px;
-            horizontal-stretch: 1;
-            current-index <=> App.scrcpy_codec;
-            selected => { App.scrcpy_preferences_changed(); }
-        }
-    }
-
-    HorizontalLayout {
-        spacing: 8px;
-
-        Text {
-            width: 76px;
-            text: "行为开关";
-            vertical-alignment: center;
-            font-size: 13px;
-            color: #8b92b0;
-        }
-
-        CheckBox {
-            text: "转发音频";
-            checked <=> App.scrcpy_audio;
-            toggled => { App.scrcpy_preferences_changed(); }
-        }
-
-        CheckBox {
-            text: "投屏期间屏幕常亮";
-            checked <=> App.scrcpy_stay_awake;
-            toggled => { App.scrcpy_preferences_changed(); }
-        }
-
-        Rectangle { }
-    }
-
-    HorizontalLayout {
-        spacing: 8px;
-
-        Text {
-            width: 76px;
-            text: "自定义参数";
-            vertical-alignment: center;
-            font-size: 13px;
-            color: #8b92b0;
-        }
-
-        LineEdit {
-            text <=> App.scrcpy_extra_args;
-            min-width: 0px;
-            preferred-width: 0px;
-            horizontal-stretch: 1;
-            placeholder-text: "以空格分隔透传给 scrcpy, 例如: --new-display=1920x1080 --turn-screen-off --record=file.mp4";
-            edited => { App.scrcpy_extra_args_changed(); }
-        }
-
-        Button {
-            text: "💾 存为 Tag";
-            clicked => { App.add_scrcpy_tag(); }
-        }
-    }
-
-    HorizontalLayout {
-        spacing: 8px;
-
-        Text {
-            width: 76px;
-            text: "参数 Tag";
-            vertical-alignment: center;
-            font-size: 13px;
-            color: #8b92b0;
-        }
-
         if App.scrcpy_custom_tags.length == 0: Text {
-            text: "暂无保存的参数, 在上方输入后点击 \"存为 Tag\" 保存";
+            text: "将常用参数存为标签，点按标签即可添加或移除参数。";
             font-size: 12px;
             vertical-alignment: center;
-            color: #5b6078;
+            color: Theme.muted;
         }
 
         if App.scrcpy_custom_tags.length > 0: Flickable {
@@ -191,22 +129,67 @@ export component ScrcpyTab inherits VerticalLayout {
             }
         }
     }
+}
 
-    Text {
-        text: "所有参数直接透传给官方 scrcpy 客户端，独立窗口自带完整键鼠操控、音频与剪贴板能力";
-        min-width: 0px;
-        preferred-width: 0px;
-        font-size: 11px;
-        color: #8b92b0;
-        wrap: word-wrap;
+export component ScrcpyTab inherits PageScroll {
+    HorizontalLayout {
+        spacing: 14px;
+        Button {
+            height: 32px;
+            y: (parent.height - self.height) / 2;
+            primary: true;
+            danger: App.is_mirroring;
+            glyph: App.is_mirroring ? @image-url("icons/stop.svg") : @image-url("icons/play.svg");
+            text: App.mirroring_phase == 1 || App.mirroring_phase == 2
+                ? "取消启动"
+                : App.is_mirroring
+                    ? "停止当前设备投屏"
+                    : "一键启动投屏";
+            clicked => {
+                if (App.is_mirroring) {
+                    App.stop_mirroring();
+                } else {
+                    App.start_mirroring();
+                }
+            }
+        }
+
+        Text {
+            min-width: 0px;
+            preferred-width: 0px;
+            horizontal-stretch: 1;
+            wrap: word-wrap;
+            line-height-factor: Theme.line-spacing;
+            text: App.mirroring_phase == 1
+                ? (App.scrcpy_using_fallback ? "正在切换到 H.264 并等待投屏窗口打开..." : "正在启动投屏，等待设备响应与窗口打开...")
+                : App.mirroring_phase == 2
+                    ? "投屏窗口长时间未出现，可能卡在 ADB 连接或推包阶段，请检查设备 USB/ADB 连接或点击停止重试"
+                    : App.is_mirroring
+                        ? (App.scrcpy_using_fallback ? "当前设备已自动切换到 H.264" : "当前设备正在投屏，切换设备可保留此窗口")
+                        : App.mirroring_error != ""
+                            ? "投屏异常退出：" + App.mirroring_error
+                            : "可在独立窗口中操控设备，共享音频和剪贴板。";
+            vertical-alignment: center;
+            font-size: 13px;
+            color: App.mirroring_phase == 1 || App.mirroring_phase == 2 ? Theme.warning
+                : App.is_mirroring ? Theme.positive
+                : App.mirroring_error != "" ? Theme.danger : Theme.secondary;
+        }
     }
-
+    VerticalLayout {
+        spacing: 9px;
+        Heading { text: "音视频与显示"; }
+        VideoOptions {}
+    }
+    VerticalLayout {
+        spacing: 9px;
+        Heading { text: "自定义参数"; }
+        CustomArguments {}
+    }
     ScrcpyParameterHelp {
         parameters: App.scrcpy_parameter_help;
         version: App.scrcpy_help_version;
         copy(text) => { App.copy_clipboard(text); }
         open-documentation(index) => { App.open_scrcpy_parameter_doc(index); }
     }
-
-    Rectangle { }
 }

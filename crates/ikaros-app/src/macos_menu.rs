@@ -1,3 +1,4 @@
+use i_slint_backend_winit::winit::platform::macos::WindowAttributesExtMacOS;
 use muda::{Menu, PredefinedMenuItem, Submenu};
 
 pub fn init() -> Result<Menu, Box<dyn std::error::Error>> {
@@ -43,7 +44,14 @@ fn parse_renderer_name(value: Option<&str>) -> Result<Option<&str>, String> {
 }
 
 fn init_backend() -> Result<(), Box<dyn std::error::Error>> {
-    let mut builder = i_slint_backend_winit::Backend::builder().with_default_menu_bar(false);
+    let mut builder = i_slint_backend_winit::Backend::builder()
+        .with_default_menu_bar(false)
+        .with_window_attributes_hook(|attrs| {
+            attrs
+                .with_fullsize_content_view(true)
+                .with_titlebar_transparent(true)
+                .with_title_hidden(true)
+        });
     let env_renderer = match std::env::var("IKAROS_RENDERER") {
         Ok(value) => Some(value),
         Err(std::env::VarError::NotPresent) => None,

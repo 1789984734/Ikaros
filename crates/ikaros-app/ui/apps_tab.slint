@@ -1,4 +1,7 @@
-import { Button, ListView, LineEdit } from "std-widgets.slint";
+import { ScrollableText } from "status.slint";
+import { Theme } from "theme.slint";
+import { Button, LineEdit, Segments } from "controls.slint";
+import { ListView } from "std-widgets.slint";
 import { App } from "app_state.slint";
 import { CopyText } from "widgets.slint";
 
@@ -8,26 +11,22 @@ export component AppsTab inherits VerticalLayout {
     HorizontalLayout {
         spacing: 10px;
 
-        Button {
-            text: (App.app_filter_tab == 0) ? "🌐 全部应用 (选中)" : "全部应用";
-            clicked => { App.app_filter_tab = 0; App.filter_apps(0); }
+        Segments {
+            options: ["全部应用", "系统应用", "第三方应用"];
+            current: App.app_filter_tab;
+            select(index) => { App.app_filter_tab = index; App.filter_apps(index); }
         }
         Button {
-            text: (App.app_filter_tab == 1) ? "⚙️ 系统应用 (选中)" : "系统应用";
-            clicked => { App.app_filter_tab = 1; App.filter_apps(1); }
-        }
-        Button {
-            text: (App.app_filter_tab == 2) ? "⭐ 第三方应用 (选中)" : "第三方应用";
-            clicked => { App.app_filter_tab = 2; App.filter_apps(2); }
-        }
-
-        Button {
-            text: "🔄 刷新";
+            glyph: @image-url("icons/refresh.svg");
+            accessible-label: "刷新应用列表";
+            width: 32px;
             clicked => { App.refresh_apps(); }
+            Tooltip { text: @markdown("刷新应用列表"); }
         }
 
         LineEdit {
-            min-width: 100px;
+            glyph: @image-url("icons/search.svg");
+            min-width: 120px;
             preferred-width: 280px;
             horizontal-stretch: 1;
             placeholder-text: "搜索应用名或包名…";
@@ -35,52 +34,47 @@ export component AppsTab inherits VerticalLayout {
             edited => { App.search_apps(self.text); }
         }
 
-        Text {
-            text: App.app_status_text;
-            min-width: 0px;
-            preferred-width: 160px;
-            horizontal-stretch: 0;
-            font-size: 12px;
-            color: #8b92ab;
-            vertical-alignment: center;
-            overflow: elide;
-        }
     }
 
     Rectangle {
-        background: #1c1e2b;
-        border-radius: 8px;
+        clip: true;
+        background: Theme.surface;
+        border-radius: Theme.radius;
         border-width: 1px;
-        border-color: #2b2e40;
+        border-color: Theme.divider;
 
         VerticalLayout {
             Rectangle {
-                height: 32px;
-                background: #232636;
+                height: 36px;
+                background: Theme.inset;
                 HorizontalLayout {
+                    x: (apps.width - apps.visible-width) / 2;
+                    width: apps.visible-width;
                     padding-left: 14px;
-                    padding-right: 26px;
+                    padding-right: 18px;
                     spacing: 12px;
                     Rectangle { width: 32px; }
-                    Text { min-width: 0px; preferred-width: 0px; horizontal-stretch: 27; text: "应用名"; font-size: 12px; font-weight: 600; color: #8e95ae; vertical-alignment: center; }
-                    Text { min-width: 0px; preferred-width: 0px; horizontal-stretch: 43; text: "包名"; font-size: 12px; font-weight: 600; color: #8e95ae; vertical-alignment: center; }
-                    Text { min-width: 0px; preferred-width: 0px; horizontal-stretch: 30; text: "版本 name (code)"; font-size: 12px; font-weight: 600; color: #8e95ae; vertical-alignment: center; }
+                    Text { min-width: 0px; preferred-width: 0px; horizontal-stretch: 29; text: "应用名"; font-size: 12px; font-weight: 600; color: Theme.secondary; vertical-alignment: center; }
+                    Text { min-width: 0px; preferred-width: 0px; horizontal-stretch: 41; text: "包名"; font-size: 12px; font-weight: 600; color: Theme.secondary; vertical-alignment: center; }
+                    Text { min-width: 0px; preferred-width: 0px; horizontal-stretch: 30; text: "版本（版本号）"; font-size: 12px; font-weight: 600; color: Theme.secondary; vertical-alignment: center; }
                 }
             }
 
-            ListView {
-                for app in App.app_items: Rectangle {
-                    height: 52px;
-                    background: touch_app.has-hover ? #252839 : transparent;
+            apps := ListView {
+                horizontal-scrollbar-policy: always-off;
+                content-width: self.visible-width;
+                for app[index] in App.app_items: Rectangle {
+                    height: max(50px, cells.preferred-height + 14px);
+                    background: touch_app.has-hover ? Theme.hover : Math.mod(index, 2) == 0 ? transparent : Theme.control;
 
                     touch_app := TouchArea {
                         mouse-cursor: pointer;
                         clicked => { App.launch_app(app.package_name); }
                     }
 
-                    HorizontalLayout {
+                    cells := HorizontalLayout {
                         padding-left: 14px;
-                        padding-right: 14px;
+                        padding-right: 18px;
                         spacing: 12px;
                         Rectangle {
                             width: 32px;
@@ -91,38 +85,47 @@ export component AppsTab inherits VerticalLayout {
                                 source: app.icon;
                                 image-fit: contain;
                             }
-                            if !app.has_icon: Text {
-                                text: app.is_system ? "⚙️" : "📦";
-                                font-size: 22px;
-                                vertical-alignment: center;
-                                horizontal-alignment: center;
+                            if !app.has_icon: Image {
+                                source: app.is_system ? @image-url("icons/settings.svg") : @image-url("icons/package.svg");
+                                colorize: app.is_system ? Theme.muted : Theme.blue;
+                                width: 23px;
+                                height: 23px;
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
                             }
                         }
                         Text {
                             min-width: 0px;
                             preferred-width: 0px;
-                            horizontal-stretch: 27;
+                            horizontal-stretch: 29;
                             text: app.app_name;
                             font-size: 13px;
                             font-weight: 600;
-                            color: #ffffff;
+                            color: Theme.ink;
                             vertical-alignment: center;
-                            overflow: elide;
+                            wrap: word-wrap;
+                            line-height-factor: Theme.line-spacing;
                         }
 
                         CopyText {
                             min-width: 0px;
                             preferred-width: 0px;
-                            horizontal-stretch: 43;
+                            horizontal-stretch: 41;
                             text: app.package_name;
                             font-size: 12px;
-                            idle_color: #a0a5b8;
+                            wrap: word-wrap;
+                            line-height-factor: Theme.line-spacing;
+                            overflow: clip;
+                            idle_color: Theme.secondary;
                             copy => { App.copy_clipboard(app.package_name); }
                         }
 
                         CopyText {
                             text: app.version_name + " (" + app.version_code + ")";
-                            idle_color: #8b92ab;
+                            wrap: word-wrap;
+                            line-height-factor: Theme.line-spacing;
+                            overflow: clip;
+                            idle_color: Theme.secondary;
                             font-size: 12px;
                             min-width: 0px;
                             preferred-width: 0px;
@@ -135,25 +138,25 @@ export component AppsTab inherits VerticalLayout {
                     ContextMenuArea {
                         Menu {
                             MenuItem {
-                                title: "▶️ 启动";
+                                title: "启动";
                                 activated => { App.launch_app(app.package_name); }
                             }
                             MenuItem {
-                                title: "⏹️ 停止";
+                                title: "停止";
                                 activated => { App.stop_app(app.package_name); }
                             }
                             MenuSeparator { }
                             MenuItem {
-                                title: "💾 提取 APK";
+                                title: "提取 APK";
                                 activated => { App.extract_apk(app.apk_path, app.package_name); }
                             }
                             MenuItem {
-                                title: "🧹 清理数据";
+                                title: "清理数据";
                                 activated => { App.clear_app(app.package_name); }
                             }
                             MenuSeparator { }
                             MenuItem {
-                                title: app.is_system ? "🗑️ 卸载（当前用户）" : "🗑️ 卸载";
+                                title: app.is_system ? "卸载（当前用户）" : "卸载";
                                 enabled: !App.is_busy;
                                 activated => { App.uninstall_app(app.package_name); }
                             }
@@ -163,15 +166,20 @@ export component AppsTab inherits VerticalLayout {
             }
         }
 
-        if App.app_search_query != "" && App.app_items.length == 0: Text {
-            y: 32px;
+        if App.app_items.length == 0 && !App.is_busy: Text {
+            y: 36px;
             width: parent.width;
-            height: parent.height - 32px;
-            text: "没有匹配的应用，试试其他应用名或包名";
+            height: parent.height - self.y;
+            text: App.current_serial == "未连接" ? "连接设备后即可浏览应用"
+                : App.app_search_query != "" ? "没有匹配的应用，试试其他应用名或包名" : "暂无应用";
             font-size: 13px;
-            color: #8b92ab;
+            color: Theme.secondary;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
+    }
+
+    ScrollableText {
+        text: App.app_status_text;
     }
 }

@@ -1,10 +1,22 @@
-import { Button, ListView, LineEdit } from "std-widgets.slint";
+import { ScrollableText } from "status.slint";
+import { Theme } from "theme.slint";
+import { Button, LineEdit } from "controls.slint";
+import { ListView } from "std-widgets.slint";
 import { App } from "app_state.slint";
 import { ToolbarIconButton } from "widgets.slint";
 import { FilePathBar } from "file-path.slint";
 
 export component FileTab inherits VerticalLayout {
-    private property <length> time-column-width: 224px;
+    private property <bool> compact: root.width < 780px;
+    private property <length> time-column-width: compact ? 118px : 184px;
+    private property <length> kind-width: compact ? 44px : 64px;
+    private property <length> size-width: compact ? 76px : 88px;
+    private property <length> column-gap: compact ? 10px : 16px;
+    private property <length> name-inset: 25px;
+
+    pure function display-time(value: string) -> string {
+        return root.compact ? value.replace-all(" 日 ", " 日\n") : value;
+    }
     spacing: 12px;
 
     Rectangle {
@@ -26,7 +38,8 @@ export component FileTab inherits VerticalLayout {
             }
 
             Button {
-                text: "📁 新建文件夹";
+                text: "新建文件夹";
+                glyph: @image-url("icons/folder-add.svg");
                 enabled: App.current_serial != "未连接";
                 clicked => {
                     App.file_input_visible = true;
@@ -35,11 +48,13 @@ export component FileTab inherits VerticalLayout {
             }
 
             Button {
-                text: "📥 下载目录";
+                text: "下载目录";
+                glyph: @image-url("icons/download.svg");
                 clicked => { App.pick_download_dir(); }
             }
 
             FilePathBar {
+                popup-width: min(root.width, max(self.width, 460px));
                 current-path: App.current_dir_path;
                 device: App.current_serial;
                 enabled: App.current_serial != "未连接";
@@ -52,10 +67,11 @@ export component FileTab inherits VerticalLayout {
     }
 
     Rectangle {
-        background: #1c1e2b;
-        border-radius: 8px;
+        clip: true;
+        background: Theme.surface;
+        border-radius: Theme.radius;
         border-width: 1px;
-        border-color: #2b2e40;
+        border-color: Theme.divider;
 
         ContextMenuArea {
             Menu {
@@ -94,46 +110,47 @@ export component FileTab inherits VerticalLayout {
                 height: 36px;
                 min-width: 0px;
                 clip: true;
-                background: #232636;
+                background: Theme.inset;
                 HorizontalLayout {
-                    x: file_list.content-x + (file_list.width - file_list.visible-width) / 2;
-                    width: file_list.content-width;
+                    x: (file_list.width - file_list.visible-width) / 2;
+                    width: file_list.visible-width;
                     padding-left: 14px;
-                    padding-right: 14px;
-                    spacing: 16px;
+                    padding-right: 18px;
+                    spacing: root.column-gap;
                     TouchArea {
                         min-width: 0px;
                         preferred-width: 0px;
                         horizontal-stretch: 1;
                         clicked => { App.sort_files(0); }
-                        Text { width: parent.width; text: App.file_sort_key == 0 ? (App.file_sort_asc ? "名称 ↑" : "名称 ↓") : "名称"; font-size: 12px; font-weight: 600; color: App.file_sort_key == 0 ? #ffffff : #8e95ae; horizontal-alignment: left; vertical-alignment: center; }
+                        Text { x: root.name-inset; width: parent.width - self.x; text: App.file_sort_key == 0 ? (App.file_sort_asc ? "名称 ↑" : "名称 ↓") : "名称"; font-size: 12px; font-weight: 600; color: App.file_sort_key == 0 ? Theme.ink : Theme.secondary; horizontal-alignment: left; vertical-alignment: center; }
                     }
-                    Text { width: 64px; text: "类型"; font-size: 12px; font-weight: 600; color: #8e95ae; vertical-alignment: center; }
+                    Text { width: root.kind-width; text: "类型"; font-size: 12px; font-weight: 600; color: Theme.secondary; vertical-alignment: center; }
                     TouchArea {
-                        width: 88px;
+                        width: root.size-width;
                         clicked => { App.sort_files(1); }
-                        Text { width: parent.width; text: App.file_sort_key == 1 ? (App.file_sort_asc ? "大小 ↑" : "大小 ↓") : "大小"; font-size: 12px; font-weight: 600; color: App.file_sort_key == 1 ? #ffffff : #8e95ae; vertical-alignment: center; horizontal-alignment: left; }
+                        Text { width: parent.width; text: App.file_sort_key == 1 ? (App.file_sort_asc ? "大小 ↑" : "大小 ↓") : "大小"; font-size: 12px; font-weight: 600; color: App.file_sort_key == 1 ? Theme.ink : Theme.secondary; vertical-alignment: center; horizontal-alignment: left; }
                     }
                     TouchArea {
                         width: root.time-column-width;
                         clicked => { App.sort_files(3); }
-                        Text { width: parent.width; text: App.file_sort_key == 3 ? (App.file_sort_asc ? "创建时间 ↑" : "创建时间 ↓") : "创建时间"; font-size: 12px; font-weight: 600; color: App.file_sort_key == 3 ? #ffffff : #8e95ae; vertical-alignment: center; }
+                        Text { width: parent.width; text: App.file_sort_key == 3 ? (App.file_sort_asc ? "创建时间 ↑" : "创建时间 ↓") : "创建时间"; font-size: 12px; font-weight: 600; color: App.file_sort_key == 3 ? Theme.ink : Theme.secondary; vertical-alignment: center; }
                     }
                     TouchArea {
                         width: root.time-column-width;
                         clicked => { App.sort_files(2); }
-                        Text { width: parent.width; text: App.file_sort_key == 2 ? (App.file_sort_asc ? "修改时间 ↑" : "修改时间 ↓") : "修改时间"; font-size: 12px; font-weight: 600; color: App.file_sort_key == 2 ? #ffffff : #8e95ae; vertical-alignment: center; }
+                        Text { width: parent.width; text: App.file_sort_key == 2 ? (App.file_sort_asc ? "修改时间 ↑" : "修改时间 ↓") : "修改时间"; font-size: 12px; font-weight: 600; color: App.file_sort_key == 2 ? Theme.ink : Theme.secondary; vertical-alignment: center; }
                     }
                 }
             }
 
             file_list := ListView {
                 min-width: 0px;
-                content-width: max(self.visible-width, 840px);
-                for item in App.file_items: Rectangle {
+                horizontal-scrollbar-policy: always-off;
+                content-width: self.visible-width;
+                for item[index] in App.file_items: Rectangle {
                     width: file_list.content-width;
-                    height: 40px;
-                    background: touch_item.has-hover ? #252839 : transparent;
+                    height: max(root.compact ? 50px : 40px, file-name.preferred-height + 14px);
+                    background: touch_item.has-hover ? Theme.hover : Math.mod(index, 2) == 0 ? transparent : Theme.control;
 
                     touch_item := TouchArea {
                         mouse-cursor: item.is_dir ? pointer : default;
@@ -148,57 +165,70 @@ export component FileTab inherits VerticalLayout {
 
                     HorizontalLayout {
                         padding-left: 14px;
-                        padding-right: 14px;
-                        spacing: 16px;
+                        padding-right: 18px;
+                        spacing: root.column-gap;
 
-                        Text {
+                        HorizontalLayout {
                             min-width: 0px;
                             preferred-width: 0px;
                             horizontal-stretch: 1;
-                            text: item.name;
-                            horizontal-alignment: left;
-                            font-size: 13px;
-                            color: item.is_dir ? #5dade2 : #ffffff;
-                            vertical-alignment: center;
-                            overflow: elide;
+                            spacing: root.name-inset - 17px;
+                            Image {
+                                source: item.is_dir ? @image-url("icons/folder.svg") : @image-url("icons/file.svg");
+                                colorize: item.is_dir ? Theme.blue : Theme.muted;
+                                width: 17px;
+                                height: 17px;
+                                y: (parent.height - self.height) / 2;
+                            }
+                            file-name := Text {
+                                min-width: 0px;
+                                preferred-width: 0px;
+                                horizontal-stretch: 1;
+                                text: item.name;
+                                font-size: 13px;
+                                color: Theme.ink;
+                                vertical-alignment: center;
+                                wrap: word-wrap;
+                                line-height-factor: Theme.line-spacing;
+                            }
                         }
 
                         Text {
-                            width: 64px;
+                            width: root.kind-width;
                             text: item.is_dir ? "文件夹" : "文件";
                             horizontal-alignment: left;
                             font-size: 12px;
-                            color: #7b819a;
+                            color: Theme.muted;
                             vertical-alignment: center;
                         }
 
                         Text {
-                            width: 88px;
+                            width: root.size-width;
                             text: item.size_str;
                             font-size: 12px;
-                            color: #7b819a;
+                            color: Theme.muted;
                             vertical-alignment: center;
                             horizontal-alignment: left;
                         }
 
                         Text {
                             width: root.time-column-width;
-                            text: item.created_str;
+                            text: root.display-time(item.created_str);
                             horizontal-alignment: left;
                             font-size: 12px;
-                            color: #7b819a;
+                            color: Theme.muted;
                             vertical-alignment: center;
-                            overflow: elide;
+                            line-height-factor: Theme.line-spacing;
                         }
 
                         Text {
                             width: root.time-column-width;
-                            text: item.modified_str;
+                            text: root.display-time(item.modified_str);
                             horizontal-alignment: left;
                             font-size: 12px;
-                            color: #7b819a;
+                            color: Theme.muted;
                             vertical-alignment: center;
-                            overflow: elide;
+                            line-height-factor: Theme.line-spacing;
                         }
                     }
 
@@ -250,13 +280,13 @@ export component FileTab inherits VerticalLayout {
                 }
             }
         }
-        if App.file_items.length == 0 && !App.is_busy && App.current_serial != "未连接": Text {
+        if App.file_items.length == 0 && !App.is_busy: Text {
             y: file_header.height;
             width: parent.width;
             height: parent.height - file_header.height;
-            text: "此文件夹为空";
+            text: App.current_serial == "未连接" ? "连接设备后即可浏览文件" : "此文件夹为空";
             font-size: 14px;
-            color: #8b92ab;
+            color: Theme.secondary;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
@@ -266,28 +296,26 @@ export component FileTab inherits VerticalLayout {
         spacing: 12px;
 
         VerticalLayout {
+            min-width: 0px;
             horizontal-stretch: 1;
             spacing: 4px;
+            alignment: center;
 
-            Text {
+            ScrollableText {
                 text: App.file_status_text;
-                min-width: 0px;
-                font-size: 12px;
-                color: #8b92ab;
-                overflow: elide;
             }
 
             if App.file_transfer_percent >= 0: Rectangle {
                 height: 4px;
                 border-radius: 2px;
-                background: #232737;
+                background: Theme.surface;
                 Rectangle {
                     x: 0;
                     y: 0;
                     width: parent.width * clamp(App.file_transfer_percent, 0.0, 1.0);
                     height: parent.height;
                     border-radius: 2px;
-                    background: #4f80ff;
+                    background: Theme.blue;
                 }
             }
         }
@@ -296,36 +324,27 @@ export component FileTab inherits VerticalLayout {
             text: "共 " + App.file_items.length + " 项";
             horizontal-stretch: 0;
             font-size: 12px;
-            color: #8b92ab;
+            color: Theme.secondary;
             horizontal-alignment: right;
+            vertical-alignment: center;
         }
 
-        if App.file_transfer_percent >= 0: Rectangle {
-            width: 64px;
-            height: 26px;
-            border-radius: 6px;
-            background: #3a2b34;
-            border-width: 1px;
-            border-color: #f47f8f;
-            horizontal-stretch: 0;
-            Text {
-                text: "取消";
-                font-size: 12px;
-                color: #f47f8f;
-            }
-            TouchArea {
-                clicked => { App.cancel_transfer(); }
-            }
+        if App.file_transfer_percent >= 0: Button {
+            height: 32px;
+            y: (parent.height - self.height) / 2;
+            text: "取消";
+            danger: true;
+            clicked => { App.cancel_transfer(); }
         }
     }
 
     // 重命名 / 新建文件夹 输入浮层
     if App.file_input_visible: Rectangle {
         height: 52px;
-        border-radius: 8px;
-        background: #232737;
+        border-radius: Theme.radius;
+        background: Theme.surface;
         border-width: 1px;
-        border-color: #4f80ff;
+        border-color: Theme.blue;
 
         init => {
             file_input_edit.text = App.file_input_is_rename ? App.file_input_prefill : "";
@@ -333,8 +352,7 @@ export component FileTab inherits VerticalLayout {
         }
 
         HorizontalLayout {
-            padding-left: 12px;
-            padding-right: 12px;
+            padding: 10px;
             spacing: 10px;
 
             file_input_edit := LineEdit {
@@ -356,6 +374,7 @@ export component FileTab inherits VerticalLayout {
 
             Button {
                 text: "确定";
+                primary: true;
                 clicked => {
                     if (file_input_edit.text != "") {
                         if (App.file_input_is_rename) {
@@ -377,25 +396,29 @@ export component FileTab inherits VerticalLayout {
 
     // 删除确认浮层
     if App.file_confirm_visible: Rectangle {
-        height: 88px;
-        border-radius: 8px;
-        background: #232737;
+        height: confirmation.preferred-height;
+        border-radius: Theme.radius;
+        background: Theme.surface;
         border-width: 1px;
-        border-color: #f47f8f;
+        border-color: Theme.danger;
 
-        VerticalLayout {
+        confirmation := VerticalLayout {
             padding: 12px;
-            spacing: 10px;
-
+            spacing: 8px;
             Text {
-                text: "确认删除 " + App.file_confirm_path + " ？此操作不可恢复";
-                font-size: 12px;
-                color: #edf0fa;
-                wrap: word-wrap;
-                overflow: elide;
+                text: "确认删除以下项目？此操作不可恢复。";
+                font-size: 13px;
+                font-weight: 600;
+                color: Theme.ink;
+            }
+
+            ScrollableText {
+                text: App.file_confirm_path;
+                height-limit: 5 * self.font-size * Theme.line-spacing;
             }
 
             HorizontalLayout {
+                height: 32px;
                 spacing: 10px;
 
                 Rectangle { }
@@ -407,6 +430,8 @@ export component FileTab inherits VerticalLayout {
 
                 Button {
                     text: "确认删除";
+                    danger: true;
+                    primary: true;
                     clicked => {
                         App.confirm_delete_file(App.file_confirm_path);
                         App.file_confirm_visible = false;

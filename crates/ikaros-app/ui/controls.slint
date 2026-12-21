@@ -1,0 +1,216 @@
+import { Theme } from "theme.slint";
+
+export component Button inherits FocusScope {
+    in property <string> text;
+    in property <image> glyph;
+    in property <bool> primary;
+    in property <bool> danger;
+    in property <bool> flat;
+    in property <bool> selected;
+    in property <color> icon-color: root.foreground;
+    in property <length> icon-size: 16px;
+    in property <length> font-size: 13px;
+    callback clicked();
+
+    private property <color> foreground: !root.enabled ? Theme.disabled : root.primary ? #ffffff
+        : root.danger ? Theme.danger : root.selected ? Theme.blue : Theme.ink;
+    private property <color> fill: !root.enabled ? (root.flat ? transparent : Theme.control)
+        : root.primary ? (root.danger ? #cd3029 : Theme.action)
+        : root.selected ? Theme.surface : root.flat ? transparent : Theme.control;
+
+    min-width: root.text == "" ? 30px : max(34px, content.preferred-width + 24px);
+    preferred-height: 32px;
+    min-height: 26px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    key-released(event) => {
+        if root.enabled && (event.text == Key.Return || event.text == Key.Space) {
+            root.clicked();
+            return accept;
+        }
+        return reject;
+    }
+
+    face := Rectangle {
+        private property <length> inset: touch.pressed ? 1px : 0px;
+        x: self.inset;
+        y: self.inset;
+        height: parent.height - 2 * self.inset;
+        width: parent.width - 2 * self.inset;
+        border-radius: self.height / 2;
+        background: root.fill;
+        border-width: root.has-focus ? 2px : 0px;
+        border-color: root.primary ? Theme.highlight : Theme.action;
+        drop-shadow-blur: root.selected ? 4px : 0px;
+        drop-shadow-color: root.selected ? Theme.shadow : transparent;
+        drop-shadow-offset-y: 1px;
+        animate inset { duration: 90ms; easing: ease-out; }
+        animate background { duration: 130ms; }
+
+        Rectangle {
+            border-radius: parent.border-radius;
+            background: !root.enabled ? transparent : touch.pressed ? #00000024
+                : touch.has-hover ? (root.primary ? #ffffff18 : Theme.hover) : transparent;
+            animate background { duration: 100ms; }
+        }
+
+        content := HorizontalLayout {
+            spacing: 6px;
+            alignment: center;
+            if root.glyph.width > 0: Image {
+                width: root.icon-size;
+                height: self.width;
+                y: (parent.height - self.height) / 2;
+                source: root.glyph;
+                colorize: root.enabled ? root.icon-color : Theme.disabled;
+                image-fit: contain;
+                accessible-role: none;
+            }
+            if root.text != "": Text {
+                text: root.text;
+                // 单个大写字母没有下伸部，按字面中心对齐日志级别。
+                height: self.preferred-height;
+                y: (parent.height - self.height) / 2
+                    + (self.text.character-count == 1 && self.text != self.text.to-lowercase() ? 1px : 0px);
+                color: root.foreground;
+                vertical-alignment: center;
+                horizontal-alignment: center;
+                font-size: root.font-size;
+                font-weight: root.primary || root.selected ? 600 : 500;
+                accessible-role: none;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component Segments inherits Rectangle {
+    in property <[string]> options;
+    in property <int> current;
+    callback select(int);
+    height: 32px;
+    border-radius: self.height / 2;
+    background: Theme.control;
+    horizontal-stretch: 0;
+
+    HorizontalLayout {
+        padding: 3px;
+        for option[index] in root.options: Button {
+            flat: true;
+            text: option;
+            font-size: 12px;
+            selected: index == root.current;
+            accessible-checkable: true;
+            accessible-checked: self.selected;
+            clicked => { root.select(index); }
+        }
+    }
+}
+
+// 编辑时让光标随文字滚动，失焦后用省略号标明还有内容。
+export component FieldPreview inherits Text {
+    in property <string> value;
+    in property <string> placeholder;
+    in property <bool> focused;
+    in property <bool> composing;
+    in property <color> placeholder-color: Theme.muted;
+    out property <bool> showing-value: !root.focused && !root.composing && root.value != "";
+    width: 100%;
+    height: 100%;
+    text: root.showing-value ? root.value : root.value == "" && !root.composing ? root.placeholder : "";
+    vertical-alignment: center;
+    horizontal-alignment: left;
+    overflow: elide;
+    color: root.showing-value ? Theme.ink : root.placeholder-color;
+    font-size: 13px;
+    accessible-role: none;
+    if root.showing-value && root.preferred-width > root.width: Tooltip {
+        text: @markdown("\{root.value}");
+    }
+}
+
+export component LineEdit inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <bool> enabled <=> input.enabled;
+    in property <string> placeholder-text;
+    in property <image> glyph;
+    callback edited(string);
+    callback accepted(string);
+    forward-focus: input;
+
+    min-width: 0px;
+    preferred-width: 180px;
+    horizontal-stretch: 1;
+    height: 32px;
+    background: root.enabled ? Theme.field : Theme.control;
+    border-radius: Theme.field-radius;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.action : Theme.edge;
+    animate border-color { duration: 120ms; }
+
+    HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 11px;
+        spacing: 7px;
+        if root.glyph.width > 0: Image {
+            width: 15px;
+            height: 15px;
+            y: (parent.height - self.height) / 2;
+            source: root.glyph;
+            colorize: Theme.muted;
+        }
+        field := Rectangle {
+            clip: true;
+            min-width: 0px;
+            horizontal-stretch: 1;
+            preview := FieldPreview {
+                value: input.text;
+                focused: input.has-focus;
+                composing: input.preedit-text != "";
+                placeholder: root.placeholder-text;
+            }
+            input := TextInput {
+                private property <length> scroll-x;
+                x: min(0px, max(field.width - self.width - self.text-cursor-width, self.scroll-x));
+                width: max(field.width - self.text-cursor-width, self.preferred-width);
+                cursor-position-changed(pos) => {
+                    self.scroll-x = clamp(self.scroll-x, -pos.x,
+                        max(0px, field.width - self.text-cursor-width) - pos.x);
+                }
+                changed has-focus => { if !self.has-focus { self.scroll-x = 0px; } }
+                height: 100%;
+                single-line: true;
+                horizontal-alignment: left;
+                vertical-alignment: center;
+                font-size: 13px;
+                color: preview.showing-value ? transparent : root.enabled ? Theme.ink : Theme.disabled;
+                selection-background-color: Theme.action;
+                selection-foreground-color: #ffffff;
+                accessible-placeholder-text: root.placeholder-text;
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(self.text); }
+            }
+            ContextMenuArea {
+                enabled: root.enabled;
+                Menu {
+                    MenuItem { title: "撤销"; activated => { input.undo(); } }
+                    MenuItem { title: "重做"; activated => { input.redo(); } }
+                    MenuSeparator {}
+                    MenuItem { title: "剪切"; activated => { input.cut(); } }
+                    MenuItem { title: "复制"; activated => { input.copy(); } }
+                    MenuItem { title: "粘贴"; activated => { input.paste(); } }
+                    MenuItem { title: "全选"; activated => { input.select-all(); } }
+                }
+            }
+        }
+    }
+}

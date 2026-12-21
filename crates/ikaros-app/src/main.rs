@@ -12,7 +12,7 @@ use ikaros_adb::AdbClient;
 use ikaros_domain::{AppFilterType, LogLevel};
 use ikaros_usecase::{AppUseCases, DeviceUseCases, FileUseCases, LogcatUseCases};
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 mod apk_drag;
 mod apk_install_ui;
 mod app_config;
@@ -206,7 +206,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     app.global::<App>()
         .set_app_version(env!("CARGO_PKG_VERSION").into());
     #[cfg(target_os = "macos")]
-    macos_window::bind(app.window(), apk_drag::handler(&app, intent_tx.clone()));
+    macos_window::bind(&app, apk_drag::handler(&app, intent_tx.clone()));
+    #[cfg(target_os = "windows")]
+    apk_drag::bind(&app, intent_tx.clone());
     let app_weak = app.as_weak();
     // 启动时恢复持久化的应用配置（外部 scrcpy 本体路径），若未配置或失效则自动探测
     {
@@ -481,25 +483,30 @@ fn apply_state_to_ui(ui: &AppWindow, state: &AppViewState) {
     }
 }
 
-/// 跨页共享的投影：设备下拉、全局状态、终端输出与选中设备的硬件详情
-fn apply_common_state(ui: &AppWindow, state: &AppViewState) {
-    // 1. 更新设备下拉列表
+/// 避免无关状态变化重建侧栏列表、打断设备选择。
+fn apply_device_list(ui: &AppWindow, state: &AppViewState) {
     let devices: Vec<DeviceItemData> = state
         .devices
         .iter()
         .map(|d| {
             let name = d.model.as_deref().unwrap_or(&d.serial);
             DeviceItemData {
-                label: format!("{} ({})", name, d.serial).into(),
+                label: name.into(),
+                online: d.status == ikaros_domain::DeviceStatus::Device,
                 serial: d.serial.clone().into(),
             }
         })
         .collect();
-    let model = std::rc::Rc::new(VecModel::from(devices));
-    ui.global::<App>().set_device_list(ModelRc::from(model));
+    let app = ui.global::<App>();
+    if !app.get_device_list().iter().eq(devices.iter().cloned()) {
+        app.set_device_list(ModelRc::from(std::rc::Rc::new(VecModel::from(devices))));
+    }
+    app.set_selected_device_index(state.selected_device_idx as i32);
+}
 
-    ui.global::<App>()
-        .set_selected_device_index(state.selected_device_idx as i32);
+/// 跨页共享的设备、全局状态与终端输出。
+fn apply_common_state(ui: &AppWindow, state: &AppViewState) {
+    apply_device_list(ui, state);
     scrcpy_ui::select_device(
         ui,
         state.current_device().map(|device| device.serial.as_str()),
@@ -540,7 +547,6 @@ fn apply_common_state(ui: &AppWindow, state: &AppViewState) {
         app.set_wireless_history(ModelRc::from(std::rc::Rc::new(VecModel::from(history))));
     }
 
-    // 2. 更新设备硬件详情（概览与无线页共享）
     apply_device_hardware_to_ui(ui, state);
 }
 

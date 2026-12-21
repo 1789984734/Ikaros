@@ -1,4 +1,6 @@
-import { Button, LineEdit, ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Button, LineEdit } from "controls.slint";
+import { ScrollView } from "std-widgets.slint";
 import { App } from "app_state.slint";
 
 export component TerminalTab inherits VerticalLayout {
@@ -35,46 +37,54 @@ export component TerminalTab inherits VerticalLayout {
         spacing: 10px;
         cmd_input := LineEdit {
             text <=> App.shell_input_text;
-            placeholder-text: "输入 shell 命令 (例如: ls -l /sdcard, pm list packages)";
+            glyph: @image-url("icons/terminal.svg");
+            placeholder-text: "输入 shell 命令，如 ls -l /sdcard";
             accepted => {
                 root.submit-command(self.text);
             }
         }
         Button {
             text: "执行";
+            primary: true;
             clicked => {
                 root.submit-command(cmd_input.text);
             }
         }
         Button {
-            text: "⬆";
-            width: 40px;
+            glyph: @image-url("icons/arrow-up.svg");
+            accessible-label: "上一条命令";
+            width: 32px;
             clicked => { App.shell_history_up(); }
         }
         Button {
-            text: "⬇";
-            width: 40px;
+            glyph: @image-url("icons/arrow-down.svg");
+            accessible-label: "下一条命令";
+            width: 32px;
             clicked => { App.shell_history_down(); }
         }
         Button {
-            text: "⏹ 中断";
+            text: "中断";
+            glyph: @image-url("icons/stop.svg");
+            danger: true;
             enabled: App.is_shell_busy;
             clicked => { App.interrupt_shell(); }
         }
     }
 
     Text {
-        text: App.is_shell_busy ? "命令正在执行，输出实时回传；点击中断会断开连接并结束远端进程" : "输出实时流式显示；同一时间只允许一条命令，⬆⬇ 可翻阅本会话历史";
+        text: App.is_shell_busy ? "正在执行命令，点按中断可断开连接并结束远端进程" : "按回车执行命令，用上方箭头翻阅本次会话的命令历史。";
         font-size: 11px;
-        color: #72778f;
+        wrap: word-wrap;
+        line-height-factor: Theme.line-spacing;
+        color: Theme.muted;
     }
 
     Rectangle {
         vertical-stretch: 1;
-        border-radius: 8px;
-        background: #12131a;
+        border-radius: Theme.radius;
+        background: Theme.field;
         border-width: 1px;
-        border-color: #2b2e40;
+        border-color: Theme.divider;
 
         VerticalLayout {
             padding: 12px;
@@ -93,15 +103,15 @@ export component TerminalTab inherits VerticalLayout {
                 output-text := Text {
                     x: 0px;
                     y: 0px;
-                    // 为右侧垂直滚动条预留 14px，确保 word-wrap 按视口折行而不被遮挡或水平溢出
-                    width: max(0px, output-scroll.visible-width - 14px);
+                    width: max(0px, output-scroll.visible-width - Theme.scroll-gutter);
                     height: self.preferred-height;
                     vertical-alignment: top;
                     text: App.shell_output;
-                    color: #00e575;
+                    color: Theme.dark ? #78eca8 : #006138;
                     font-family: "monospace";
                     font-size: 12px;
                     wrap: word-wrap;
+                    line-height-factor: Theme.line-spacing;
                 }
             }
         }

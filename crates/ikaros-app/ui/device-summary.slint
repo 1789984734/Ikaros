@@ -1,0 +1,245 @@
+import { App } from "app_state.slint";
+import { Button } from "controls.slint";
+import { Theme, Surface, Caption, Heading } from "theme.slint";
+import { CopyText } from "widgets.slint";
+
+component QuickAction inherits Button {
+    in property <string> label;
+    in property <image> symbol;
+    in property <color> tint: Theme.blue;
+
+    height: 78px;
+    width: 82px;
+    flat: true;
+    accessible-label: root.label;
+    VerticalLayout {
+        alignment: center;
+        spacing: 7px;
+        Rectangle {
+            width: 44px;
+            height: 44px;
+            x: (parent.width - self.width) / 2;
+            border-radius: 22px;
+            background: root.enabled ? root.tint.with-alpha(0.13) : Theme.control;
+            Image {
+                width: 23px;
+                height: 23px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                source: root.symbol;
+                colorize: root.enabled ? root.tint : Theme.disabled;
+            }
+        }
+        Text {
+            text: root.label;
+            color: root.enabled ? Theme.ink : Theme.disabled;
+            font-size: 12px;
+            font-weight: 500;
+            horizontal-alignment: center;
+        }
+    }
+    Tooltip { text: @markdown("保存到 ~/Downloads/Ikaros/"); }
+}
+
+component QuickActions inherits HorizontalLayout {
+    height: 78px;
+    spacing: 4px;
+    QuickAction {
+        label: "截取屏幕";
+        symbol: @image-url("icons/camera.svg");
+        enabled: App.current_serial != "未连接";
+        clicked => { App.capture_screenshot(); }
+    }
+    QuickAction {
+        label: App.is_screen_recording ? (App.is_screen_recording_stopping ? "正在停止…" : "停止录屏") : "开始录屏";
+        symbol: App.is_screen_recording ? @image-url("icons/stop.svg") : @image-url("icons/video.svg");
+        tint: App.is_screen_recording ? Theme.danger : Theme.purple;
+        enabled: App.is_screen_recording ? !App.is_screen_recording_stopping : App.current_serial != "未连接" && !App.is_busy;
+        clicked => {
+            if App.is_screen_recording { App.stop_screen_recording(); }
+            else { App.start_screen_recording(); }
+        }
+    }
+    QuickAction {
+        label: "Bug 报告";
+        symbol: @image-url("icons/bug.svg");
+        tint: Theme.warning;
+        enabled: App.current_serial != "未连接" && !App.is_busy;
+        clicked => { App.capture_bugreport(); }
+    }
+}
+
+component DeviceIdentity inherits VerticalLayout {
+    min-width: 0px;
+    horizontal-stretch: 1;
+    alignment: center;
+    spacing: 5px;
+    CopyText {
+        text: App.device_model;
+        font-weight: 700;
+        font-size: 21px;
+        min-width: 0px;
+        wrap: word-wrap;
+        overflow: clip;
+        line-height-factor: 1.16;
+        copy => { App.copy_clipboard(self.text); }
+    }
+    HorizontalLayout {
+        spacing: 9px;
+        CopyText {
+            text: App.device_brand;
+            min-width: 0px;
+            font-size: 13px;
+            idle_color: Theme.secondary;
+            copy => { App.copy_clipboard(self.text); }
+        }
+        Rectangle { width: 1px; height: 14px; y: (parent.height - self.height) / 2; background: Theme.edge; }
+        CopyText {
+            text: "电量 " + App.device_battery;
+            font-size: 13px;
+            idle_color: Theme.positive;
+            copy => { App.copy_clipboard(App.device_battery); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    CopyText {
+        text: App.current_serial;
+        font-size: 12px;
+        wrap: word-wrap;
+        overflow: clip;
+        line-height-factor: Theme.line-spacing;
+        min-width: 0px;
+        idle_color: Theme.muted;
+        accessible-label: "复制连接序列号 " + self.text;
+        copy => { App.copy_clipboard(self.text); }
+        Tooltip { text: @markdown("连接序列号  \{App.current_serial}"); }
+    }
+}
+
+export component DeviceSummary inherits Surface {
+    private property <bool> connected: App.current_serial != "未连接";
+    height: max(root.connected ? 132px : 188px, content.preferred-height + 24px);
+    background: Theme.dark
+        ? @linear-gradient(110deg, #253e5e, #282e3e 42%, #2b2b35)
+        : @linear-gradient(110deg, #d9ecff, #f3f8ff 46%, #f2f1ff);
+    content := HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 14px;
+        spacing: 14px;
+        Image {
+            source: @image-url("icons/device.svg");
+            height: root.connected ? 98px : 128px;
+            width: self.height * 0.56;
+            y: (parent.height - self.height) / 2;
+            image-fit: contain;
+            accessible-role: none;
+        }
+        if root.connected: DeviceIdentity {}
+        if !root.connected: VerticalLayout {
+            alignment: center;
+            spacing: 9px;
+            horizontal-stretch: 1;
+            Heading { text: "连接 Android 设备"; font-size: 21px; }
+            Caption {
+                text: "打开 USB 调试，用数据线连接电脑，然后在设备上允许调试。也可以在下方输入无线调试地址。";
+                font-size: 13px;
+                color: Theme.secondary;
+                min-width: 0px;
+            }
+            HorizontalLayout {
+                Button {
+                    text: "刷新设备";
+                    glyph: @image-url("icons/refresh.svg");
+                    primary: true;
+                    clicked => { App.refresh_devices(); }
+                }
+                Rectangle {}
+            }
+        }
+        if root.connected || App.is_screen_recording: QuickActions {
+            y: (parent.height - self.height) / 2;
+        }
+    }
+}
+
+component DetailRow inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> multiline;
+    in property <bool> last;
+    height: root.multiline ? max(46px, data.preferred-height + 20px) : 46px;
+
+    HorizontalLayout {
+        spacing: 12px;
+        Text {
+            text: root.label;
+            font-size: 13px;
+            color: Theme.secondary;
+            vertical-alignment: center;
+        }
+        data := CopyText {
+            text: root.value;
+            enabled: root.value != "未知";
+            font-weight: 500;
+            font-size: 13px;
+            horizontal-alignment: right;
+            min-width: 0px;
+            preferred-width: 0px;
+            horizontal-stretch: 1;
+            line-height-factor: Theme.line-spacing;
+            wrap: root.multiline ? word-wrap : no-wrap;
+            overflow: root.multiline ? clip : elide;
+            accessible-label: "复制" + root.label + " " + self.text;
+            copy => { App.copy_clipboard(root.value); }
+            Tooltip { text: @markdown("\{root.value}"); }
+        }
+    }
+    if !root.last: Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.divider;
+    }
+}
+
+export component DeviceDetails inherits Surface {
+    height: details.preferred-height;
+    details := VerticalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        HorizontalLayout {
+            spacing: 18px;
+            VerticalLayout {
+                min-width: 0px;
+                preferred-width: 0px;
+                horizontal-stretch: 1;
+                DetailRow { label: "Android 版本"; value: App.device_android_version; }
+                DetailRow { label: "API 级别"; value: App.device_sdk; }
+                DetailRow { label: "CPU 架构"; value: App.device_abi; }
+                DetailRow { label: "屏幕分辨率"; value: App.device_resolution; last: true; }
+            }
+            Rectangle {
+                width: 1px;
+                Rectangle {
+                    y: 12px;
+                    height: parent.height - 24px;
+                    background: Theme.divider;
+                }
+            }
+            VerticalLayout {
+                min-width: 0px;
+                preferred-width: 0px;
+                horizontal-stretch: 1;
+                if App.device_imei2 == "": DetailRow { label: "IMEI"; value: App.device_imei; }
+                if App.device_imei2 != "": VerticalLayout {
+                    DetailRow { label: "IMEI 1"; value: App.device_imei; height: 23px; last: true; }
+                    DetailRow { label: "IMEI 2"; value: App.device_imei2; height: 23px; }
+                }
+                DetailRow { label: "Wi-Fi IP"; value: App.device_wifi_ip; }
+                DetailRow { label: "Wi-Fi MAC"; value: App.device_wifi_mac; }
+                DetailRow { label: "蓝牙 MAC"; value: App.device_bluetooth_mac; last: true; }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.divider; }
+        DetailRow { label: "系统内部版本号"; value: App.device_build_number; multiline: true; last: true; }
+    }
+}
