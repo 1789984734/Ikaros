@@ -1,5 +1,5 @@
 import { FieldPreview } from "controls.slint";
-import { Theme } from "theme.slint";
+import { Fonts, Theme } from "theme.slint";
 import { ListView } from "std-widgets.slint";
 
 export struct LogFilterCompletion {
@@ -147,6 +147,7 @@ export component LogSearch inherits Rectangle {
 
         preview := FieldPreview {
             value: input.text;
+            font-family: self.showing-value ? Fonts.output-family : "";
             focused: input.has-focus;
             composing: input.preedit-text != "";
             placeholder: "筛选日志，例如 package:com.example -message:timeout";
@@ -171,6 +172,7 @@ export component LogSearch inherits Rectangle {
                 width: max(clip-area.width - self.text-cursor-width, self.preferred-width);
                 height: parent.height;
                 text: root.query;
+                font-family: Fonts.output-family;
                 color: preview.showing-value ? transparent : Theme.ink;
                 font-size: 13px;
                 single-line: true;
@@ -429,7 +431,7 @@ export component LogSearch inherits Rectangle {
 
                         query-label := Text {
                             text: item;
-                            font-family: "monospace";
+                            font-family: Fonts.output-family;
                             font-size: 12px;
                             color: Theme.ink;
                             if query-label.preferred-width > query-label.width: Tooltip { text: @markdown("\{item}"); }
@@ -580,7 +582,7 @@ export component LogSearch inherits Rectangle {
                     Text {
                         width: 100px;
                         text: choice.prefix;
-                        font-family: "monospace";
+                        font-family: Fonts.output-family;
                         font-size: 13px;
                         color: Theme.purple;
                         vertical-alignment: center;

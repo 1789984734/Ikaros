@@ -2,6 +2,18 @@ import { Palette, ScrollView } from "std-widgets.slint";
 
 export enum WindowMaterial { fallback, liquid-glass, windows-backdrop }
 
+export enum FontRole { interface, code }
+
+export global Fonts {
+    in property <string> ui-family;
+    in property <string> code-family;
+    in property <string> default-code: "monospace";
+    out property <string> output-family: code-family == "" ? default-code : code-family;
+    in property <bool> save-failed;
+    pure callback search(string, string) -> [string];
+    callback select(FontRole, string);
+}
+
 // 绑定系统主题。无外观信息的后端沿用 Ikaros 的深色模式。
 export global Theme {
     out property <bool> dark: Palette.color-scheme != ColorScheme.light;

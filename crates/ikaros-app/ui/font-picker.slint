@@ -1,0 +1,219 @@
+import { ListView } from "std-widgets.slint";
+import { Fonts, FontRole, Theme, Surface } from "theme.slint";
+import { LineEdit } from "controls.slint";
+
+component FontMenu inherits Surface {
+    in property <string> current;
+    in property <string> default-label;
+    in property <string> default-family;
+    callback choose(string);
+    callback dismiss();
+    private property <[string]> results: Fonts.search(search.text, root.current);
+    private property <int> highlighted: 0;
+    private property <length> row-height: 34px;
+    forward-focus: search;
+    preferred-height: content.preferred-height;
+    drop-shadow-blur: 16px;
+    drop-shadow-offset-y: 4px;
+    drop-shadow-color: Theme.shadow;
+
+    function move-highlight(delta: int) {
+        root.highlighted = clamp(root.highlighted + delta, 0, max(0, root.results.length - 1));
+        let top = root.highlighted * root.row-height;
+        list.content-y = clamp(list.content-y, -top, list.visible-height - top - root.row-height);
+    }
+
+    FocusScope {
+        focus-on-tab-navigation: false;
+        focus-on-click: false;
+        capture-key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.dismiss();
+                return accept;
+            }
+            if event.text == Key.DownArrow || event.text == Key.UpArrow {
+                root.move-highlight(event.text == Key.DownArrow ? 1 : -1);
+                return accept;
+            }
+            return reject;
+        }
+
+        content := VerticalLayout {
+            padding: 10px;
+            spacing: 6px;
+            search := LineEdit {
+                glyph: @image-url("icons/search.svg");
+                placeholder-text: "搜索字体名称";
+                font-family: "sans-serif";
+                edited => {
+                    root.highlighted = 0;
+                    list.content-y = 0px;
+                }
+                accepted => {
+                    if root.highlighted < root.results.length {
+                        root.choose(root.results[root.highlighted]);
+                    }
+                }
+            }
+            Rectangle {
+                height: clamp(root.results.length, 1, 7) * root.row-height + 2 * Theme.scroll-inset;
+                list := ListView {
+                    horizontal-scrollbar-policy: always-off;
+                    for name[i] in root.results: Rectangle {
+                        height: root.row-height;
+                        border-radius: 8px;
+                        background: hit.has-hover ? Theme.hover
+                            : i == root.highlighted ? Theme.selection : transparent;
+                        accessible-role: list-item;
+                        accessible-label: name == "" ? root.default-label : name;
+                        accessible-checkable: true;
+                        accessible-checked: name == root.current;
+                        accessible-action-default => { root.choose(name); }
+
+                        HorizontalLayout {
+                            padding-left: 6px;
+                            padding-right: Theme.scroll-gutter + 4px;
+                            spacing: 7px;
+                            Image {
+                                width: 15px;
+                                height: 15px;
+                                y: (parent.height - self.height) / 2;
+                                source: @image-url("icons/check.svg");
+                                colorize: Theme.blue;
+                                visible: name == root.current;
+                            }
+                            Text {
+                                text: name == "" ? root.default-label : name;
+                                min-width: 0px;
+                                horizontal-stretch: 1;
+                                font-size: 13px;
+                                font-family: "sans-serif";
+                                color: Theme.ink;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                if self.preferred-width > self.width: Tooltip {
+                                    text: @markdown("\{name}");
+                                }
+                            }
+                            Text {
+                                width: 112px;
+                                font-family: name == "" ? root.default-family : name;
+                                text: "中文 Aa 0123";
+                                font-size: 14px;
+                                color: Theme.secondary;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+                        hit := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.choose(name); }
+                        }
+                    }
+                }
+                if root.results.length == 0: Text {
+                    text: "未找到匹配的字体";
+                    color: Theme.muted;
+                    font-size: 13px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+export component FontPicker inherits HorizontalLayout {
+    in property <FontRole> role;
+    private property <bool> code: root.role == FontRole.code;
+    private property <string> current: root.code ? Fonts.code-family : Fonts.ui-family;
+    private property <string> default-label: root.code ? "默认等宽" : "系统默认";
+    height: 32px;
+    spacing: 12px;
+
+    label := Text {
+        width: 92px;
+        text: root.code ? "日志与终端" : "应用界面";
+        font-size: 13px;
+        vertical-alignment: center;
+        color: Theme.ink;
+    }
+    Text {
+        min-width: 0px;
+        horizontal-stretch: 1;
+        text: root.code ? "adb shell 0123" : "Ikaros 设备概览";
+        font-family: root.code ? Fonts.output-family : Fonts.ui-family;
+        font-size: 14px;
+        color: Theme.secondary;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    field := FocusScope {
+        width: clamp(root.width * 0.44, 230px, 320px);
+        accessible-role: combobox;
+        accessible-label: label.text;
+        accessible-value: value.text;
+        accessible-expandable: true;
+        accessible-expanded: popup.is-open;
+        accessible-action-expand => { popup.show(); }
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == Key.Space || event.text == Key.DownArrow {
+                popup.show();
+                return accept;
+            }
+            return reject;
+        }
+        Rectangle {
+            background: tap.has-hover || popup.is-open ? Theme.hover : Theme.control;
+            border-radius: Theme.field-radius;
+            border-color: Theme.action;
+            border-width: field.has-focus || popup.is-open ? 2px : 0px;
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 8px;
+                spacing: 6px;
+                value := Text {
+                    min-width: 0px;
+                    horizontal-stretch: 1;
+                    text: root.current == "" ? root.default-label : root.current;
+                    font-family: "sans-serif";
+                    color: Theme.ink;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Image {
+                    width: 16px;
+                    height: 16px;
+                    y: (parent.height - self.height) / 2;
+                    source: @image-url("icons/chevrons.svg");
+                    colorize: Theme.secondary;
+                }
+            }
+            tap := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { popup.show(); }
+            }
+            if value.preferred-width > value.width: Tooltip { text: @markdown("\{value.text}"); }
+        }
+        popup := PopupWindow {
+            width: 388px;
+            height: menu.preferred-height;
+            x: field.width - self.width;
+            y: field.height + 6px;
+            close-policy: close-on-click-outside;
+            forward-focus: menu;
+            menu := FontMenu {
+                current: root.current;
+                default-label: root.default-label;
+                default-family: root.code ? Fonts.default-code : "sans-serif";
+                choose(name) => {
+                    Fonts.select(root.role, name);
+                    popup.close();
+                }
+                dismiss => { popup.close(); }
+            }
+        }
+    }
+}

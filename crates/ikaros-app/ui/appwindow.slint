@@ -1,7 +1,7 @@
 export { Palette } from "std-widgets.slint";
 import { Button } from "controls.slint";
-import { GlassSurface, Theme, WindowMaterial } from "theme.slint";
-export { WindowMaterial }
+import { Fonts, FontRole, GlassSurface, Theme, WindowMaterial } from "theme.slint";
+export { Fonts, FontRole, WindowMaterial }
 import { PerformancePanel } from "performance.slint";
 export { PerformanceMetric, PerformanceChart, PerformanceAppOption } from "performance.slint";
 export { LogItemData } from "logcat.slint";
@@ -40,6 +40,7 @@ export component AppWindow inherits Window {
         top: 17px, toolbar-width: 196px, toolbar-height: 36px,
     };
     title: "Ikaros";
+    default-font-family: Fonts.ui-family;
     preferred-width: 1120px;
     preferred-height: 740px;
     min-width: 850px;

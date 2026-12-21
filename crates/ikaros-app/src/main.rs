@@ -19,6 +19,7 @@ mod app_config;
 #[cfg(test)]
 mod device_ui_tests;
 mod file_ui;
+mod font_ui;
 mod log_filter;
 mod log_json;
 mod log_json_ui;
@@ -212,9 +213,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "windows")]
     windows_backdrop::bind(&app, apk_drag::handler(&app, intent_tx.clone()));
     let app_weak = app.as_weak();
-    // 启动时恢复持久化的应用配置（外部 scrcpy 本体路径），若未配置或失效则自动探测
+    // 启动时恢复应用字体和外部 scrcpy 路径。
     {
         let config = app_config::load();
+        font_ui::bind(&app, &config);
         let scrcpy_path = config
             .scrcpy_path
             .filter(|p| !p.trim().is_empty() && Path::new(p).exists())

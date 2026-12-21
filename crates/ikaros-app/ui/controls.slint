@@ -142,6 +142,7 @@ export component LineEdit inherits Rectangle {
     in-out property <string> text <=> input.text;
     in property <bool> enabled <=> input.enabled;
     in property <string> placeholder-text;
+    in property <string> font-family;
     in property <image> glyph;
     callback edited(string);
     callback accepted(string);
@@ -174,6 +175,7 @@ export component LineEdit inherits Rectangle {
             horizontal-stretch: 1;
             preview := FieldPreview {
                 value: input.text;
+                font-family: self.showing-value ? root.font-family : "";
                 focused: input.has-focus;
                 composing: input.preedit-text != "";
                 placeholder: root.placeholder-text;
@@ -189,6 +191,7 @@ export component LineEdit inherits Rectangle {
                 changed has-focus => { if !self.has-focus { self.scroll-x = 0px; } }
                 height: 100%;
                 single-line: true;
+                font-family: root.font-family;
                 horizontal-alignment: left;
                 vertical-alignment: center;
                 font-size: 13px;

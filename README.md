@@ -12,6 +12,8 @@ Ikaros 跟随系统切换浅色和深色外观。侧栏与右上角的设备工�
 - **Windows 11 22H2 及以上**使用 GPU 渲染时，窗口获得焦点后优先使用原生 Desktop Acrylic，失焦或 Acrylic 不可用时尝试 Mica。透明效果由 Windows 管理，可在「设置 → 个性化 → 颜色」中调整。
 - 旧版系统、软件渲染、Windows 高对比度模式或原生材质初始化失败时，使用 Slint 绘制同一套布局。
 
+在「设置 → 字体」中可分别设置「应用界面」和「日志与终端」的字体。展开菜单后，输入字体名称即可搜索并预览本机字体。点按选项或用方向键和回车确认，按 Esc 取消。选择立即生效并自动保存。清空搜索后，选择「系统默认」或「默认等宽」即可还原。已选字体被卸载后，重启应用会自动使用默认字体。
+
 从侧栏选择设备，点按右上角的刷新按钮重新扫描。设备较多时可单独滚动设备列表。侧栏的「工作区」包含设备概览、投屏、文件和应用管理，「调试」包含 Logcat、ADB 终端和性能监控。
 
 ## 🌟 核心特性
@@ -185,8 +187,8 @@ cargo fmt --all -- --check
 更新版本并通过 PR 合入 `main` 后，为合并提交创建并推送对应标签，例如：
 
 ```bash
-git tag -a v1.1.0 -m "Ikaros v1.1.0"
-git push origin v1.1.0
+git tag -a v1.2.0 -m "Ikaros v1.2.0"
+git push origin v1.2.0
 ```
 
 标签触发 `.github/workflows/release.yml`，分别在 Ubuntu 和 macOS Runner 上构建两个平台。全部构建成功后，Workflow 自动创建同名 GitHub Release，并上传 `Ikaros-v<版本>-windows-x64.zip` 与 `Ikaros-v<版本>-macOS-universal-with-adb-scrcpy.zip`。

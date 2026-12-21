@@ -395,3 +395,108 @@ fn device_context_menu_copies_the_clicked_serial_without_switching_devices() {
         Some("860000000000001")
     );
 }
+
+fn font_settings_window(
+    path: &std::path::Path,
+    families: Vec<slint::SharedString>,
+) -> (AppWindow, Rc<MinimalSoftwareWindow>) {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = AppWindow::new().unwrap();
+    let config = crate::app_config::load_from(path);
+    crate::font_ui::bind_preferences(&ui, &config, families, Some(path.to_owned()));
+    ui.global::<App>().set_active_tab(7);
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(850, 550));
+    (ui, window)
+}
+
+fn press(ui: &AppWindow, text: slint::SharedString) {
+    ui.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+    ui.window()
+        .dispatch_event(WindowEvent::KeyReleased { text });
+}
+
+#[test]
+fn settings_font_picker_supports_search_cancel_and_reset_at_minimum_size() {
+    use crate::{app_config, Fonts};
+    use slint::platform::Key;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.json");
+    let families = vec!["Courier".into(), "Menlo".into(), "苹方-简".into()];
+    let (ui, window) = font_settings_window(&path, families);
+    let fonts = ui.global::<Fonts>();
+    let open = |y| {
+        render(&window);
+        click(ui.window(), 705., y, PointerEventButton::Left);
+        render(&window);
+    };
+    open(136.);
+    press(&ui, "苹".into());
+    press(&ui, Key::Return.into());
+    assert_eq!(fonts.get_ui_family(), "苹方-简");
+    open(181.);
+    press(&ui, "missing".into());
+    press(&ui, Key::Return.into());
+    press(&ui, Key::Escape.into());
+    assert_eq!(fonts.get_code_family(), "");
+    open(181.);
+    press(&ui, "men".into());
+    press(&ui, Key::Return.into());
+    assert_eq!(fonts.get_output_family(), "Menlo");
+    open(136.);
+    press(&ui, Key::DownArrow.into());
+    press(&ui, Key::Return.into());
+    assert_eq!(fonts.get_ui_family(), "");
+    let saved = app_config::load_from(&path);
+    assert_eq!(saved.ui_font, None);
+    assert_eq!(saved.code_font.as_deref(), Some("Menlo"));
+}
+
+#[test]
+fn unavailable_font_falls_back_and_saving_preserves_other_preferences() {
+    use crate::{app_config, FontRole, Fonts};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.json");
+    let settings = app_config::update_at(&path, |config| {
+        config.ui_font = Some("Unavailable".into());
+        config.code_font = Some("Courier".into());
+        config.scrcpy_path = Some("saved".into());
+    });
+    let (ui, _window) = font_settings_window(&path, vec!["Courier".into(), "Menlo".into()]);
+    let fonts = ui.global::<Fonts>();
+    assert_eq!(fonts.get_ui_family(), "");
+    assert_eq!(fonts.get_output_family(), "Courier");
+    fonts.invoke_select(FontRole::Interface, "Menlo".into());
+    let saved = app_config::load_from(&path);
+    assert_eq!(saved.ui_font.as_deref(), Some("Menlo"));
+    assert_eq!(saved.code_font.as_deref(), Some("Courier"));
+    assert_eq!(saved.scrcpy_path, settings.scrcpy_path);
+    std::fs::write(&path, "invalid").unwrap();
+    fonts.invoke_select(FontRole::Code, "".into());
+    assert_eq!(fonts.get_output_family(), fonts.get_default_code());
+    assert!(fonts.get_save_failed());
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "invalid");
+}
+
+#[test]
+fn font_picker_scrolls_to_the_keyboard_highlight_and_accepts_mouse_selection() {
+    use crate::Fonts;
+    use slint::platform::Key;
+    let dir = tempfile::tempdir().unwrap();
+    let families = (1..=20).map(|n| format!("Font {n:02}").into()).collect();
+    let (ui, window) = font_settings_window(&dir.path().join("config.json"), families);
+    render(&window);
+    click(ui.window(), 705., 181., PointerEventButton::Left);
+    render(&window);
+    for _ in 0..9 {
+        press(&ui, Key::DownArrow.into());
+    }
+    render(&window);
+    // 高亮项刚好滚到菜单最后一行，点击其预览区域。
+    click(ui.window(), 740., 474., PointerEventButton::Left);
+    let fonts = ui.global::<Fonts>();
+    assert_eq!(fonts.get_code_family(), "Font 09");
+    assert_eq!(fonts.get_ui_family(), "");
+}

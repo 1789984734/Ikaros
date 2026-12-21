@@ -1,4 +1,4 @@
-import { Theme } from "theme.slint";
+import { Fonts, Theme } from "theme.slint";
 import { Button, LineEdit } from "controls.slint";
 import { ScrollView } from "std-widgets.slint";
 import { App } from "app_state.slint";
@@ -37,6 +37,7 @@ export component TerminalTab inherits VerticalLayout {
         spacing: 10px;
         cmd_input := LineEdit {
             text <=> App.shell_input_text;
+            font-family: Fonts.output-family;
             glyph: @image-url("icons/terminal.svg");
             placeholder-text: "输入 shell 命令，如 ls -l /sdcard";
             accepted => {
@@ -108,7 +109,7 @@ export component TerminalTab inherits VerticalLayout {
                     vertical-alignment: top;
                     text: App.shell_output;
                     color: Theme.dark ? #78eca8 : #006138;
-                    font-family: "monospace";
+                    font-family: Fonts.output-family;
                     font-size: 12px;
                     wrap: word-wrap;
                     line-height-factor: Theme.line-spacing;
