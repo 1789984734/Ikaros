@@ -67,5 +67,24 @@ export component SettingsTab inherits VerticalLayout {
         color: #72778f;
     }
 
-    Rectangle { }
+    Rectangle {
+        vertical-stretch: 1;
+    }
+
+    VerticalLayout {
+        spacing: 4px;
+
+        Text {
+            text: "关于";
+            font-size: 15px;
+            font-weight: 600;
+            color: #ffffff;
+        }
+
+        Text {
+            text: "Ikaros  v" + App.app_version;
+            font-size: 12px;
+            color: #72778f;
+        }
+    }
 }

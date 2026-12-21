@@ -72,6 +72,23 @@ fn identifier_state() -> crate::mvi::state::AppViewState {
 }
 
 #[test]
+fn settings_renders_package_version() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = AppWindow::new().unwrap();
+    ui.global::<App>()
+        .set_app_version(env!("CARGO_PKG_VERSION").into());
+    ui.global::<App>().set_active_tab(7);
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(1120, 740));
+    render(&window);
+    assert_eq!(
+        ui.global::<App>().get_app_version(),
+        env!("CARGO_PKG_VERSION")
+    );
+}
+
+#[test]
 fn sidebar_copies_available_identifiers_for_the_selected_device() {
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();

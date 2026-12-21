@@ -6,6 +6,7 @@ import { LogFilterCompletion } from "log-search.slint";
 import { ScrcpyParameterInfo } from "scrcpy-parameter-help.slint";
 
 export global App {
+    in property <string> app_version;
     in property <[DeviceItemData]> device_list: [];
     in-out property <int> selected_device_index: 0;
     in property <string> current_serial: "未连接";
