@@ -12,6 +12,11 @@ static CONFIG_IO: Mutex<()> = Mutex::new(());
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct AppConfig {
+    /// 未指定字体时，界面跟随系统，日志与终端使用默认等宽字体。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ui_font: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code_font: Option<String>,
     /// 外部 scrcpy 本体所在目录（持久化，重启后恢复）
     #[serde(default)]
     pub scrcpy_path: Option<String>,
@@ -140,6 +145,8 @@ mod tests {
     #[test]
     fn config_roundtrips_all_fields() {
         let config = AppConfig {
+            ui_font: Some("苹方-简".into()),
+            code_font: Some("Cascadia Mono".into()),
             scrcpy_path: Some("/Applications/scrcpy".into()),
             scrcpy_extra_args: "--turn-screen-off '--record=/tmp/a b.mp4'".into(),
             scrcpy_devices: BTreeMap::from([(

@@ -1,4 +1,4 @@
-import { Theme } from "theme.slint";
+import { Fonts, Theme } from "theme.slint";
 import { ListView } from "std-widgets.slint";
 
 export struct LogItemData {
@@ -152,9 +152,9 @@ component LogRow inherits Rectangle {
         spacing: 0px;
 
         Text {
-            width: 138px;
+            width: max(138px, self.preferred-width + 8px);
             text: root.entry.timestamp;
-            font-family: "monospace";
+            font-family: Fonts.output-family;
             font-size: 11px;
             color: Theme.dark ? #6272a4 : Theme.muted;
             vertical-alignment: center;
@@ -171,7 +171,7 @@ component LogRow inherits Rectangle {
                 height: self.preferred-height;
                 y: (parent.height - self.height) / 2;
                 text: root.entry.package_name;
-                font-family: "monospace";
+                font-family: Fonts.output-family;
                 font-size: 11px;
                 color: Theme.dark ? #bd93f9 : Theme.purple;
                 vertical-alignment: center;
@@ -194,7 +194,7 @@ component LogRow inherits Rectangle {
                 background: root.entry.level_color;
                 Text {
                     text: root.entry.level;
-                    font-family: "monospace";
+                    font-family: Fonts.output-family;
                     font-size: 11px;
                     font-weight: 700;
                     color: #11121a;
@@ -215,7 +215,7 @@ component LogRow inherits Rectangle {
                 height: self.preferred-height;
                 y: (parent.height - self.height) / 2;
                 text: root.entry.tag;
-                font-family: "monospace";
+                font-family: Fonts.output-family;
                 font-size: 11px;
                 font-weight: 600;
                 color: Theme.dark ? #8be9fd : Theme.teal;
@@ -230,7 +230,7 @@ component LogRow inherits Rectangle {
             min-width: root.wrap-lines ? 0px : self.preferred-width;
             horizontal-stretch: 1;
             text: root.entry.message;
-            font-family: "monospace";
+            font-family: Fonts.output-family;
             font-size: 11px;
             color: Theme.dark ? #f8f8f2 : Theme.ink;
             vertical-alignment: center;

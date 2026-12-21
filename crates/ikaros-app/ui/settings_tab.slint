@@ -1,6 +1,7 @@
 import { App } from "app_state.slint";
 import { Button, LineEdit } from "controls.slint";
-import { Theme, PageScroll, Surface, Heading, Caption } from "theme.slint";
+import { FontPicker } from "font-picker.slint";
+import { Fonts, FontRole, Theme, PageScroll, Surface, Heading, Caption } from "theme.slint";
 
 component PreferencesGroup inherits Surface {
     in property <string> title;
@@ -26,6 +27,17 @@ component PreferencesGroup inherits Surface {
 }
 
 export component SettingsTab inherits PageScroll {
+    PreferencesGroup {
+        title: "字体";
+        glyph: @image-url("icons/font.svg");
+        FontPicker { role: FontRole.interface; }
+        FontPicker { role: FontRole.code; }
+        if Fonts.save-failed: Caption {
+            text: "字体已应用，但无法保存。请检查配置文件和目录权限。";
+            color: Theme.danger;
+        }
+    }
+
     PreferencesGroup {
         title: "Scrcpy 投屏";
         glyph: @image-url("icons/display.svg");

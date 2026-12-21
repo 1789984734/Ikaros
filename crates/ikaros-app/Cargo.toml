@@ -20,6 +20,7 @@ slint = { workspace = true, features = [
     "accessibility",
     "compat-1-2",
     "system-tray",
+    "unstable-fontique-011",
 ] }
 serde_json = { workspace = true }
 serde = { workspace = true }
