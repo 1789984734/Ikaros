@@ -1,4 +1,4 @@
-import { Fonts, Theme } from "theme.slint";
+import { Fonts, Glass, Theme } from "theme.slint";
 import { ListView } from "std-widgets.slint";
 
 export struct LogItemData {
@@ -174,7 +174,7 @@ component LogRow inherits Rectangle {
             text: root.stacked ? root.entry.timestamp.replace-all(" ", "\n") : root.entry.timestamp;
             font-family: Fonts.output-family;
             font-size: Fonts.output-size;
-            color: Theme.dark ? #6272a4 : Theme.muted;
+            color: Theme.dark && !Glass.active ? #6272a4 : Theme.muted;
             vertical-alignment: center;
         }
 
@@ -192,7 +192,7 @@ component LogRow inherits Rectangle {
                 text: root.entry.package_name;
                 font-family: Fonts.output-family;
                 font-size: Fonts.output-size;
-                color: Theme.dark ? #bd93f9 : Theme.purple;
+                color: Theme.dark && !Glass.active ? #bd93f9 : Theme.purple;
                 vertical-alignment: center;
                 wrap: root.wrap-lines ? word-wrap : no-wrap;
                 line-height-factor: Theme.line-spacing;

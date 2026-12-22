@@ -2,6 +2,68 @@ import { Palette, ScrollView } from "std-widgets.slint";
 
 export enum WindowMaterial { fallback, liquid-glass, windows-backdrop }
 
+// 由 Slint 排版，AppKit 只绘制材质。每个窗口独立持有这些区域。
+export enum GlassKind { chrome, fixed, card, control, overlay, overlay-control, viewport, embedded }
+export struct GlassFrame {
+    kind: GlassKind,
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+    radius: length,
+    tint: color,
+}
+
+export global Glass {
+    in property <WindowMaterial> material: WindowMaterial.fallback;
+    out property <bool> active: material == WindowMaterial.liquid-glass;
+    out property <color> tint: Theme.dark ? #101a2485 : #f4f7fc74;
+    callback track(GlassFrame) -> [GlassFrame];
+    callback invalidate();
+}
+
+// 每个实例独占一行模型，组件离开页面时自动释放。滚动和布局变化
+// 都通过 absolute-position 通知原生层，无需复制 Slint 的布局规则。
+component NativeRegion inherits Rectangle {
+    in property <GlassKind> kind;
+    in property <length> radius;
+    in property <color> tint;
+    private property <[GlassFrame]> slot;
+    private property <GlassFrame> frame: {
+        kind: root.kind, radius: root.radius, tint: root.tint,
+        x: root.absolute-position.x, y: root.absolute-position.y,
+        width: root.width, height: root.height,
+    };
+    init => { root.slot = Glass.track(root.frame); }
+    changed frame => {
+        if root.slot.length > 0 {
+            root.slot[0] = root.frame;
+            Glass.invalidate();
+        }
+    }
+}
+
+export component GlassPane inherits Rectangle {
+    in property <GlassKind> kind: GlassKind.card;
+    in property <length> radius: 0px;
+    in property <color> tint: transparent;
+    in property <bool> active: true;
+    if Glass.active && root.active && root.kind != GlassKind.embedded: NativeRegion {
+        kind: root.kind;
+        radius: root.radius;
+        tint: root.tint;
+    }
+}
+
+// 横向列表只为完整可见的标签生成玻璃，避免折射边缘越过列表边界。
+export component TagGlass inherits GlassPane {
+    in property <length> left;
+    in property <length> right;
+    kind: control;
+    radius: self.height / 2;
+    active: self.absolute-position.x >= root.left && self.absolute-position.x + self.width <= root.right;
+}
+
 export enum FontRole { interface, code }
 
 export struct FontSizeRange {
@@ -38,28 +100,30 @@ export global Theme {
 
     out property <bool> dark: Palette.color-scheme != ColorScheme.light;
     out property <color> canvas: dark ? #1c1d21 : #f4f6fa;
-    out property <color> surface: dark ? #292a30 : #ffffff;
-    out property <color> inset: dark ? #212228 : #f1f3f7;
-    out property <color> field: dark ? #191a20 : #ffffff;
+    out property <color> surface: Glass.active ? transparent : dark ? #292a30 : #ffffff;
+    out property <color> popup: !Glass.active ? surface : dark ? #293643fc : #eff4fbfc;
+    out property <color> dialog: !Glass.active ? surface : dark ? #1421301f : #ffffff1f;
+    out property <color> inset: Glass.active ? (dark ? #0a152436 : #2430500c) : dark ? #212228 : #f1f3f7;
+    out property <color> field: Glass.active ? (dark ? #040c1d29 : #ffffff30) : dark ? #191a20 : #ffffff;
     out property <color> control: dark ? #ffffff16 : #1729450d;
     out property <color> hover: dark ? #ffffff1c : #10295a12;
     out property <color> pressed: dark ? #ffffff2b : #10295a22;
     out property <color> divider: dark ? #ffffff18 : #132a5017;
     out property <color> edge: dark ? #ffffff2e : #172a4e30;
     out property <color> ink: dark ? #f6f7fa : #191d25;
-    out property <color> secondary: dark ? #c5c9d3 : #485363;
-    out property <color> muted: dark ? #a2a9b6 : #626d7e;
-    out property <color> disabled: dark ? #878d9a : #828b99;
-    out property <color> blue: dark ? #72b6ff : #005ecc;
+    out property <color> secondary: Glass.active ? (dark ? #e2e9ef : #334050) : dark ? #c5c9d3 : #485363;
+    out property <color> muted: Glass.active ? (dark ? #c6d0da : #455568) : dark ? #a2a9b6 : #626d7e;
+    out property <color> disabled: Glass.active ? (dark ? #b2becb : #68768a) : dark ? #878d9a : #828b99;
+    out property <color> blue: Glass.active ? (dark ? #9ed3ff : #004ea9) : dark ? #72b6ff : #005ecc;
     out property <color> action: dark ? #0877ee : #006ce2;
     out property <color> selection: dark ? #437dfc45 : #2478fb1e;
     out property <color> positive: dark ? #60df9b : #097447;
     out property <color> warning: dark ? #ffc26a : #995200;
     out property <color> danger: dark ? #ff817d : #c42e28;
-    out property <color> purple: dark ? #c4a5ff : #7541bb;
+    out property <color> purple: Glass.active && dark ? #dfc6ff : dark ? #c4a5ff : #7541bb;
     out property <color> teal: dark ? #7bdde5 : #00637c;
     out property <color> shadow: dark ? #00000048 : #132a5021;
-    out property <color> scrim: dark ? #0306119c : #15223b4a;
+    out property <color> scrim: Glass.active ? (dark ? #07111e33 : #34445816) : dark ? #0306119c : #15223b4a;
     out property <color> highlight: dark ? #ffffff32 : #ffffffdf;
     out property <brush> backdrop: dark
         ? @linear-gradient(145deg, #233751 0%, #1c202a 32%, #191a20 68%, #26253a 100%)
@@ -77,16 +141,16 @@ export global Theme {
     out property <length> scroll-gutter: 14px;
     out property <length> scroll-inset: 2px;
     out property <float> line-spacing: 1.28;
-    out property <length> radius: 16px;
-    out property <length> field-radius: 10px;
+    out property <length> radius: Glass.active ? 24px : 16px;
+    out property <length> field-radius: Glass.active ? 16px : 10px;
 }
 
 // AppKit 提供完整的圆角玻璃视图，Windows 由 Slint 在系统材质上绘制边缘。
 export component GlassSurface inherits Rectangle {
-    in property <WindowMaterial> material;
-    private property <bool> native: root.material == WindowMaterial.liquid-glass;
+    private property <bool> native: Glass.active;
+    GlassPane { kind: chrome; radius: root.border-radius; }
     background: root.native ? transparent
-        : root.material == WindowMaterial.windows-backdrop ? Theme.glass-tint : Theme.glass;
+        : Glass.material == WindowMaterial.windows-backdrop ? Theme.glass-tint : Theme.glass;
     border-width: root.native ? 0px : 1px;
     border-color: Theme.rim;
     drop-shadow-color: root.native ? transparent : Theme.shadow;
@@ -95,10 +159,38 @@ export component GlassSurface inherits Rectangle {
 }
 
 export component Surface inherits Rectangle {
+    in property <GlassKind> glass-kind: GlassKind.card;
+    GlassPane { kind: root.glass-kind; radius: root.border-radius; active: root.visible; }
     background: Theme.surface;
     border-radius: Theme.radius;
     border-color: Theme.divider;
-    border-width: 1px;
+    border-width: Glass.active ? 0px : 1px;
+}
+
+// 非模态浮层可能盖在高密度日志上。保留原生的折射边缘，内侧衬底隔开两层文字。
+export component FloatingSurface inherits Rectangle {
+    in property <{ x: length, y: length }> popup-offset;
+    border-radius: Theme.field-radius;
+    border-width: Glass.active ? 0px : 1px;
+    border-color: Theme.divider;
+    background: Theme.surface;
+    GlassPane {
+        kind: overlay;
+        x: root.popup-offset.x;
+        y: root.popup-offset.y;
+        width: root.width;
+        height: root.height;
+        radius: root.border-radius;
+    }
+    if Glass.active: Rectangle {
+        x: 2px;
+        y: 2px;
+        width: parent.width - 4px;
+        height: parent.height - 4px;
+        border-radius: parent.border-radius - 2px;
+        background: Theme.popup;
+    }
+    @children
 }
 
 export component Heading inherits Text {
@@ -121,6 +213,8 @@ export component PageScroll inherits Rectangle {
     in property <length> spacing: 16px;
     horizontal-stretch: 1;
     vertical-stretch: 1;
+    // 左右为原生折射和阴影留出空间，上下与滚动裁剪区域重合。
+    GlassPane { kind: viewport; x: -12px; width: root.width + 24px; }
     ScrollView {
         x: -Theme.scroll-inset;
         y: -Theme.scroll-inset;

@@ -1,8 +1,9 @@
 import { ListView } from "std-widgets.slint";
-import { Fonts, FontRole, FontSizeRange, Theme, Surface } from "theme.slint";
-import { LineEdit } from "controls.slint";
+import { Fonts, FontRole, FontSizeRange, GlassPane, Theme, FloatingSurface } from "theme.slint";
+import { ChoiceButton, LineEdit } from "controls.slint";
 
-component FontMenu inherits Surface {
+component FontMenu inherits FloatingSurface {
+    border-radius: Theme.radius;
     in property <string> current;
     in property <string> default-label;
     in property <string> default-family;
@@ -43,6 +44,7 @@ component FontMenu inherits Surface {
             padding: 10px;
             spacing: 6px;
             search := LineEdit {
+                glass-kind: embedded;
                 glyph: @image-url("icons/search.svg");
                 placeholder-text: "搜索字体名称";
                 font-family: "sans-serif";
@@ -162,6 +164,7 @@ component FontSizeStepper inherits FocusScope {
 
     Rectangle {
         border-radius: Theme.field-radius;
+        GlassPane { kind: control; radius: parent.border-radius; }
         background: Theme.control;
         border-width: root.has-focus ? 2px : 0px;
         border-color: Theme.action;
@@ -229,54 +232,13 @@ export component FontPicker inherits HorizontalLayout {
         role: root.role;
         accessible-label: label.text + "字号";
     }
-    field := FocusScope {
+    field := ChoiceButton {
         width: clamp(root.width * 0.35, 190px, 300px);
-        accessible-role: combobox;
         accessible-label: label.text;
-        accessible-value: value.text;
-        accessible-expandable: true;
-        accessible-expanded: popup.is-open;
-        accessible-action-expand => { popup.show(); }
-        key-pressed(event) => {
-            if event.text == Key.Return || event.text == Key.Space || event.text == Key.DownArrow {
-                popup.show();
-                return accept;
-            }
-            return reject;
-        }
-        Rectangle {
-            background: tap.has-hover || popup.is-open ? Theme.hover : Theme.control;
-            border-radius: Theme.field-radius;
-            border-color: Theme.action;
-            border-width: field.has-focus || popup.is-open ? 2px : 0px;
-            HorizontalLayout {
-                padding-left: 12px;
-                padding-right: 8px;
-                spacing: 6px;
-                value := Text {
-                    min-width: 0px;
-                    horizontal-stretch: 1;
-                    text: root.current == "" ? root.default-label : root.current;
-                    font-family: "sans-serif";
-                    color: Theme.ink;
-                    font-size: Theme.body-size;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
-                Image {
-                    width: 16px;
-                    height: 16px;
-                    y: (parent.height - self.height) / 2;
-                    source: @image-url("icons/chevrons.svg");
-                    colorize: Theme.secondary;
-                }
-            }
-            tap := TouchArea {
-                mouse-cursor: pointer;
-                clicked => { popup.show(); }
-            }
-            if value.preferred-width > value.width: Tooltip { text: @markdown("\{value.text}"); }
-        }
+        value: root.current == "" ? root.default-label : root.current;
+        font-family: "sans-serif";
+        expanded: popup.is-open;
+        open => { popup.show(); }
         popup := PopupWindow {
             width: 388px;
             height: menu.preferred-height;
@@ -285,6 +247,8 @@ export component FontPicker inherits HorizontalLayout {
             close-policy: close-on-click-outside;
             forward-focus: menu;
             menu := FontMenu {
+                // PopupWindow 的 absolute-position 以弹出层为原点。
+                popup-offset: { x: field.absolute-position.x + popup.x, y: field.absolute-position.y + popup.y };
                 current: root.current;
                 default-label: root.default-label;
                 default-family: root.code ? Fonts.default-code : "sans-serif";

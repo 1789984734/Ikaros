@@ -1,7 +1,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { App } from "app_state.slint";
 import { Button } from "controls.slint";
-import { GlassSurface, Theme } from "theme.slint";
+import { Glass, GlassSurface, GlassPane, Theme } from "theme.slint";
 import { StatusIndicator } from "status.slint";
 
 export global Navigation {
@@ -24,6 +24,7 @@ component NavItem inherits Button {
 
     Rectangle {
         border-radius: self.height / 2;
+        GlassPane { active: root.accessible-checked; kind: fixed; radius: parent.border-radius; }
         background: root.accessible-checked ? Theme.selection : transparent;
         animate background { duration: 160ms; easing: ease-out; }
         HorizontalLayout {
@@ -34,11 +35,11 @@ component NavItem inherits Button {
                 height: 18px;
                 y: (parent.height - self.height) / 2;
                 source: Navigation.symbols[root.tab];
-                colorize: Theme.blue;
+                colorize: !Glass.active ? Theme.blue : root.accessible-checked ? Theme.ink : Theme.secondary;
             }
             Text {
                 text: Navigation.titles[root.tab];
-                color: root.accessible-checked ? Theme.blue : Theme.ink;
+                color: root.accessible-checked && !Glass.active ? Theme.blue : Theme.ink;
                 font-weight: root.accessible-checked ? 600 : 400;
                 font-size: Theme.text-size(14px);
                 vertical-alignment: center;
@@ -61,6 +62,8 @@ component GroupLabel inherits Rectangle {
 }
 
 component DeviceList inherits VerticalLayout {
+    in property <length> top;
+    in property <length> bottom;
     out property <length> row-height: 42px;
     spacing: 3px;
     if App.device_list.length == 0: Text {
@@ -81,8 +84,14 @@ component DeviceList inherits VerticalLayout {
         clicked => { App.selected_device_index = idx; App.select_device(idx); }
 
         Rectangle {
-            border-radius: 13px;
-            background: App.selected_device_index == idx ? Theme.control : transparent;
+            border-radius: Glass.active ? self.height / 2 : 13px;
+            GlassPane {
+                kind: fixed;
+                radius: parent.border-radius;
+                active: App.selected_device_index == idx && self.absolute-position.y >= root.top
+                    && self.absolute-position.y + self.height <= root.bottom;
+            }
+            background: !Glass.active && App.selected_device_index == idx ? Theme.control : transparent;
             HorizontalLayout {
                 padding-left: 11px;
                 padding-right: 14px;
@@ -156,7 +165,10 @@ component DevicePicker inherits Rectangle {
         horizontal-scrollbar-policy: always-off;
         content-width: self.visible-width;
         content-height: devices.preferred-height;
-        devices := DeviceList {}
+        devices := DeviceList {
+            top: device-scroll.absolute-position.y;
+            bottom: device-scroll.absolute-position.y + device-scroll.height;
+        }
     }
 
     if App.device_list.length > 0: Button {
@@ -167,7 +179,8 @@ component DevicePicker inherits Rectangle {
         font-size: Theme.caption-size;
         glyph: @image-url("icons/copy.svg");
         icon-size: 14px;
-        flat: true;
+        flat: !Glass.active;
+        glass-kind: fixed;
         accessible-description: "复制 IMEI1、连接序列号（SN）和蓝牙 MAC 地址";
         enabled: App.device_identifiers_available && App.selected_device_index >= 0
             && App.selected_device_index < App.device_list.length

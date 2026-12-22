@@ -1,6 +1,6 @@
 import { App } from "app_state.slint";
 import { Button } from "controls.slint";
-import { Theme, Surface, Caption, Heading } from "theme.slint";
+import { Glass, GlassPane, Theme, Surface, Caption, Heading } from "theme.slint";
 import { CopyText } from "widgets.slint";
 
 component QuickAction inherits Button {
@@ -20,6 +20,7 @@ component QuickAction inherits Button {
             height: 44px;
             x: (parent.width - self.width) / 2;
             border-radius: 22px;
+            GlassPane { kind: control; radius: parent.border-radius; }
             background: root.enabled ? root.tint.with-alpha(0.13) : Theme.control;
             Image {
                 width: 23px;
@@ -119,7 +120,7 @@ component DeviceIdentity inherits VerticalLayout {
 export component DeviceSummary inherits Surface {
     private property <bool> connected: App.current_serial != "未连接";
     height: max(root.connected ? 132px : 188px, content.preferred-height + 24px);
-    background: Theme.dark
+    background: Glass.active ? transparent : Theme.dark
         ? @linear-gradient(110deg, #253e5e, #282e3e 42%, #2b2b35)
         : @linear-gradient(110deg, #d9ecff, #f3f8ff 46%, #f2f1ff);
     content := HorizontalLayout {

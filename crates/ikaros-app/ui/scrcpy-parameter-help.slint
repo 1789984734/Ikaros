@@ -1,4 +1,4 @@
-import { Theme } from "theme.slint";
+import { GlassPane, Theme } from "theme.slint";
 import { Button } from "controls.slint";
 import { ListView } from "std-widgets.slint";
 
@@ -27,6 +27,7 @@ export component ScrcpyParameterHelp inherits Rectangle {
     border-width: 1px;
     border-color: Theme.edge;
     background: Theme.surface;
+    GlassPane { radius: parent.border-radius; }
 
     VerticalLayout {
         padding: 8px;
@@ -146,6 +147,7 @@ export component ScrcpyParameterHelp inherits Rectangle {
                             width: parent.width;
                             height: 28px;
                             y: (parent.height - self.height) / 2;
+                            glass-kind: embedded;
                             text: "文档";
                             clicked => { root.open-documentation(index); }
                         }

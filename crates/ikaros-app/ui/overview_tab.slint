@@ -1,6 +1,6 @@
 import { App } from "app_state.slint";
 import { Button, LineEdit } from "controls.slint";
-import { Theme, PageScroll, Surface, Heading, Caption } from "theme.slint";
+import { TagGlass, Theme, PageScroll, Surface, Heading, Caption } from "theme.slint";
 import { DeviceSummary, DeviceDetails } from "device-summary.slint";
 
 component WirelessHistoryItem inherits Rectangle {
@@ -116,7 +116,7 @@ component WirelessPanel inherits Surface {
                 vertical-alignment: center;
             }
 
-            Flickable {
+            strip := Flickable {
                 private property <length> scroll-end: min(0px, self.width - self.content-width);
 
                 min-width: 0px;
@@ -134,6 +134,10 @@ component WirelessPanel inherits Surface {
                     spacing: 6px;
 
                     for entry in App.wireless_history: WirelessHistoryItem {
+                        TagGlass {
+                            left: strip.absolute-position.x;
+                            right: strip.absolute-position.x + strip.width;
+                        }
                         address: entry;
                     }
                 }

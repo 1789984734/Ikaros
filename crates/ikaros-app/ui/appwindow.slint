@@ -1,7 +1,7 @@
 export { Palette } from "std-widgets.slint";
 import { Button } from "controls.slint";
-import { Fonts, FontRole, GlassSurface, Theme, WindowMaterial } from "theme.slint";
-export { Fonts, FontRole, WindowMaterial }
+import { Fonts, FontRole, Glass, GlassFrame, GlassKind, GlassPane, GlassSurface, Theme, WindowMaterial } from "theme.slint";
+export { Fonts, FontRole, Glass, GlassFrame, GlassKind, WindowMaterial }
 import { PerformancePanel } from "performance.slint";
 export { PerformanceMetric, PerformanceChart, PerformanceAppOption } from "performance.slint";
 export { LogItemData } from "logcat.slint";
@@ -22,7 +22,7 @@ import { ApkInstallPanel } from "apk-install-panel.slint";
 
 export { ScrcpyParameterInfo } from "scrcpy-parameter-help.slint";
 
-export struct GlassLayout {
+struct GlassLayout {
     inset: length,
     sidebar-width: length,
     radius: length,
@@ -34,8 +34,9 @@ export struct GlassLayout {
 
 export component AppWindow inherits Window {
     in property <bool> unified-titlebar: false;
-    in property <WindowMaterial> material: WindowMaterial.fallback;
-    out property <GlassLayout> glass-layout: {
+    in property <WindowMaterial> material <=> Glass.material;
+    out property <bool> modal: Glass.active && (App.json_extractor_visible || App.apk_drag_hover);
+    private property <GlassLayout> glass-layout: {
         inset: 8px, sidebar-width: 218px, radius: 24px, trailing: 24px,
         top: 17px, toolbar-width: 196px, toolbar-height: 36px,
     };
@@ -52,16 +53,17 @@ export component AppWindow inherits Window {
     if root.material == WindowMaterial.windows-backdrop: Rectangle { background: Theme.window-tint; }
 
     sidebar := Sidebar {
+        opacity: root.modal ? 0 : 1;
         x: root.glass-layout.inset;
         y: root.glass-layout.inset;
         width: root.glass-layout.sidebar-width;
         height: parent.height - 2 * self.y;
         border-radius: root.glass-layout.radius;
         unified-titlebar: root.unified-titlebar;
-        material: root.material;
     }
 
     VerticalLayout {
+        opacity: root.modal ? 0 : 1;
         x: sidebar.x + sidebar.width + 24px;
         y: root.glass-layout.top;
         width: parent.width - self.x - root.glass-layout.trailing;
@@ -82,7 +84,6 @@ export component AppWindow inherits Window {
             GlassSurface {
                 width: root.glass-layout.toolbar-width;
                 border-radius: self.height / 2;
-                material: root.material;
                 HorizontalLayout {
                     padding-left: 14px;
                     padding-right: 3px;
@@ -157,7 +158,7 @@ export component AppWindow inherits Window {
         if App.active_tab == 7: SettingsTab { }
     }
 
-    if App.apk_install_visible: ApkInstallPanel {
+    if App.apk_install_visible && !root.modal: ApkInstallPanel {
         x: parent.width - self.width - 24px;
         y: parent.height - self.height - 24px;
         width: min(480px, parent.width - 48px);
@@ -172,7 +173,8 @@ export component AppWindow inherits Window {
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             border-radius: 26px;
-            background: Theme.surface;
+            background: Theme.dialog;
+            GlassPane { kind: overlay; radius: parent.border-radius; }
             border-width: 2px;
             border-color: Theme.blue;
             VerticalLayout {

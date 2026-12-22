@@ -26,6 +26,8 @@ mod log_json_ui;
 mod log_search_ui;
 mod log_selection_ui;
 #[cfg(target_os = "macos")]
+mod macos_glass;
+#[cfg(target_os = "macos")]
 mod macos_menu;
 #[cfg(target_os = "macos")]
 mod macos_window;

@@ -1,16 +1,15 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use crate::{AppWindow, GlassLayout, WindowMaterial};
+use crate::{macos_glass::Scene, AppWindow, Glass, WindowMaterial};
 use i_slint_backend_winit::{winit, EventResult, WinitWindowAccessor};
 use objc2::rc::Retained;
 use objc2::MainThreadOnly;
 use objc2_app_kit::{
-    NSAutoresizingMaskOptions as Resize, NSColor, NSGlassEffectContainerView, NSGlassEffectView,
-    NSTitlebarSeparatorStyle, NSToolbar, NSView, NSWindowOrderingMode, NSWindowToolbarStyle,
+    NSTitlebarSeparatorStyle, NSToolbar, NSView, NSWindowToolbarStyle, NSWorkspace,
 };
 use objc2_core_graphics::{kCGColorSpaceSRGB, CGColorSpace};
-use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
+use objc2_foundation::NSString;
 use objc2_quartz_core::CAMetalLayer;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use slint::{ComponentHandle, RenderingState};
@@ -24,6 +23,9 @@ pub fn bind(app: &AppWindow, mut on_event: impl FnMut(&winit::event::WindowEvent
     let app_weak = app.as_weak();
     let metal_layer: Rc<RefCell<Option<Retained<CAMetalLayer>>>> = Rc::new(RefCell::new(None));
     let metal_layer_for_notifier = metal_layer.clone();
+    let scene = Scene::bind(app);
+    let compositor = scene.clone();
+    let rendering_app = app.as_weak();
 
     // software 渲染器不支持 rendering notifier，忽略即可
     let gpu_renderer = window
@@ -36,20 +38,30 @@ pub fn bind(app: &AppWindow, mut on_event: impl FnMut(&winit::event::WindowEvent
                     apply_metal_layer_config(layer);
                 }
             }
+            if matches!(state, RenderingState::AfterRendering) {
+                if let Some(app) = rendering_app.upgrade() {
+                    compositor
+                        .borrow_mut()
+                        .sync(app.global::<Glass>().get_tint(), app.get_modal());
+                }
+            }
         })
         .is_ok();
     // 在 winit 创建表面前请求透明通道，软件渲染器使用完整的 Slint 背景。
-    let use_glass = gpu_renderer && objc2::available!(macos = 26.0);
+    let use_glass = gpu_renderer && objc2::available!(macos = 26.0) && {
+        let workspace = NSWorkspace::sharedWorkspace();
+        !workspace.accessibilityDisplayShouldReduceTransparency()
+            && !workspace.accessibilityDisplayShouldIncreaseContrast()
+    };
     if use_glass {
         app.set_material(WindowMaterial::LiquidGlass);
     }
-    let layout = use_glass.then(|| app.get_glass_layout());
 
     // Slint creates the native window only after its event loop starts.
     window.on_winit_window_event(move |window, event| {
         if !initialized {
             if let Some((found_layer, installed)) = window
-                .with_winit_window(|w| init_window(w, layout.as_ref()))
+                .with_winit_window(|w| init_window(w, use_glass.then_some(&scene)))
                 .flatten()
             {
                 if !installed {
@@ -68,7 +80,7 @@ pub fn bind(app: &AppWindow, mut on_event: impl FnMut(&winit::event::WindowEvent
 
 fn init_window(
     window: &winit::window::Window,
-    layout: Option<&GlassLayout>,
+    scene: Option<&RefCell<Scene>>,
 ) -> Option<(Option<Retained<CAMetalLayer>>, bool)> {
     let Ok(handle) = window.window_handle() else {
         return None;
@@ -98,78 +110,9 @@ fn init_window(
         apply_metal_layer_config(layer);
         tracing::info!("已为 macOS CAMetalLayer 绑定 sRGB 色彩空间并启用事务同步提交");
     }
-    let installed =
-        metal_layer.is_some() && layout.is_some_and(|layout| install_glass(view, layout).is_some());
+    let installed = metal_layer.is_some()
+        && scene.is_some_and(|scene| scene.borrow_mut().install(view).is_some());
     Some((metal_layer, installed))
-}
-
-// winit 必须保持为窗口的 contentView。将两块原生材质一次性安放在其下，
-// 文字、命中测试和键盘焦点仍由 Slint 处理。窗口缩放由 AppKit 自动布局。
-fn install_glass(view: &NSView, layout: &GlassLayout) -> Option<()> {
-    let window = view.window()?;
-    let mtm = view.mtm();
-    // SAFETY: window 在此作用域持有已挂载的 contentView 及其父视图。
-    let parent = unsafe { view.superview() }?;
-    let container = NSGlassEffectContainerView::initWithFrame(
-        NSGlassEffectContainerView::alloc(mtm),
-        view.frame(),
-    );
-    let content = NSView::initWithFrame(NSView::alloc(mtm), view.bounds());
-    let flexible = Resize::ViewWidthSizable | Resize::ViewHeightSizable;
-    container.setAutoresizingMask(flexible);
-    content.setAutoresizingMask(flexible);
-    container.setContentView(Some(&content));
-
-    layout_glass(&content, view.bounds().size, layout);
-    window.setBackgroundColor(Some(&NSColor::windowBackgroundColor()));
-    parent.addSubview_positioned_relativeTo(&container, NSWindowOrderingMode::Below, Some(view));
-    tracing::info!("已启用 AppKit Liquid Glass 侧栏和设备工具栏");
-    Some(())
-}
-
-fn layout_glass(content: &NSView, size: NSSize, layout: &GlassLayout) {
-    let inset = f64::from(layout.inset);
-    let sidebar = NSRect::new(
-        NSPoint::new(inset, inset),
-        NSSize::new(layout.sidebar_width.into(), size.height - 2.0 * inset),
-    );
-    let w = f64::from(layout.toolbar_width);
-    let h = f64::from(layout.toolbar_height);
-    let toolbar = NSRect::new(
-        NSPoint::new(
-            size.width - f64::from(layout.trailing) - w,
-            size.height - f64::from(layout.top) - h,
-        ),
-        NSSize::new(w, h),
-    );
-    let sidebar = add_glass(
-        content,
-        sidebar,
-        layout.radius.into(),
-        Resize::ViewHeightSizable,
-    );
-    sidebar.setTintColor(Some(&NSColor::colorWithSRGBRed_green_blue_alpha(
-        0.3, 0.58, 0.98, 0.09,
-    )));
-    add_glass(
-        content,
-        toolbar,
-        h / 2.0,
-        Resize::ViewMinXMargin | Resize::ViewMinYMargin,
-    );
-}
-
-fn add_glass(
-    content: &NSView,
-    frame: NSRect,
-    radius: f64,
-    resizing: Resize,
-) -> Retained<NSGlassEffectView> {
-    let glass = NSGlassEffectView::initWithFrame(NSGlassEffectView::alloc(content.mtm()), frame);
-    glass.setCornerRadius(radius);
-    glass.setAutoresizingMask(resizing);
-    content.addSubview(&glass);
-    glass
 }
 
 /// 在 NSView 的根图层或其子图层中查找 wgpu 使用的 `CAMetalLayer`

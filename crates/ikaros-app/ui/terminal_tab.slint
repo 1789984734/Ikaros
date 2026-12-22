@@ -1,4 +1,4 @@
-import { Fonts, Theme } from "theme.slint";
+import { Fonts, GlassPane, Theme } from "theme.slint";
 import { Button, LineEdit } from "controls.slint";
 import { ScrollView } from "std-widgets.slint";
 import { App } from "app_state.slint";
@@ -85,6 +85,7 @@ export component TerminalTab inherits VerticalLayout {
         vertical-stretch: 1;
         border-radius: Theme.radius;
         background: Theme.field;
+        GlassPane { radius: parent.border-radius; }
         border-width: 1px;
         border-color: Theme.divider;
 

@@ -1,5 +1,5 @@
 import { FieldPreview } from "controls.slint";
-import { Theme } from "theme.slint";
+import { FloatingSurface, GlassPane, Theme } from "theme.slint";
 import { ListView } from "std-widgets.slint";
 
 export struct PerformanceAppOption {
@@ -40,6 +40,7 @@ export component PerformanceAppPicker inherits Rectangle {
     preferred-width: 0px;
     horizontal-stretch: 1;
     border-radius: Theme.field-radius;
+    GlassPane { kind: fixed; radius: parent.border-radius; }
     background: root.enabled ? Theme.field : Theme.inset;
     border-width: 1px;
     border-color: root.dropdown_open || input.has-focus ? Theme.blue : Theme.edge;
@@ -389,15 +390,11 @@ export component PerformanceAppPicker inherits Rectangle {
         }
     }
 
-    if root.dropdown_open: Rectangle {
+    if root.dropdown_open: FloatingSurface {
         x: 0px;
         y: root.height + 4px;
         width: root.width;
         height: picker-content.preferred-height;
-        border-radius: Theme.field-radius;
-        border-width: 1px;
-        border-color: Theme.divider;
-        background: Theme.surface;
         drop-shadow-blur: 16px;
         drop-shadow-color: Theme.shadow;
         drop-shadow-offset-y: 4px;
