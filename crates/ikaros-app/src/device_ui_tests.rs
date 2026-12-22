@@ -96,35 +96,120 @@ fn every_tab_follows_appearance_changes_at_minimum_size() {
     }
 }
 
+fn render_alpha(window: &MinimalSoftwareWindow) -> impl Fn(usize, usize) -> u8 {
+    use slint::platform::software_renderer::PremultipliedRgbaColor;
+
+    let size = window.size();
+    let width = size.width as usize;
+    let mut pixels = vec![PremultipliedRgbaColor::default(); width * size.height as usize];
+    window.request_redraw();
+    window.draw_if_needed(|renderer| {
+        renderer.render(&mut pixels, width);
+    });
+    move |x, y| pixels[y * width + x].alpha
+}
+
 #[test]
 fn window_material_exposes_only_surfaces_composited_by_the_platform() {
     use crate::WindowMaterial;
-    use slint::platform::software_renderer::PremultipliedRgbaColor;
 
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
     let ui = AppWindow::new().unwrap();
     ui.show().unwrap();
     window.set_size(slint::PhysicalSize::new(850, 550));
-    let render_alpha = |material| {
+    let sample = |material| {
         ui.set_material(material);
-        let mut pixels = vec![PremultipliedRgbaColor::default(); 850 * 550];
-        window.request_redraw();
-        window.draw_if_needed(|renderer| {
-            renderer.render(&mut pixels, 850);
-        });
+        let alpha = render_alpha(&window);
         // 窗口留白、侧栏、设备工具栏、概览卡片。取样点避开图标和文字。
-        [(450, 12), (114, 18), (755, 24), (420, 92)].map(|(x, y)| pixels[y * 850 + x].alpha)
+        [(450, 12), (114, 18), (755, 24), (420, 92)].map(|(x, y)| alpha(x, y))
     };
     for scheme in [ColorScheme::Light, ColorScheme::Dark] {
         ui.global::<Palette>().set_color_scheme(scheme);
-        let [base, sidebar, toolbar, card] = render_alpha(WindowMaterial::WindowsBackdrop);
-        assert!(base > 0 && base < sidebar && sidebar < 255);
-        assert!(base < toolbar && toolbar < 255);
-        assert_eq!(card, 255);
-        assert_eq!(render_alpha(WindowMaterial::LiquidGlass), [0; 4]);
-        assert_eq!(render_alpha(WindowMaterial::Fallback), [255; 4]);
+        let [base, sidebar, toolbar, card] = sample(WindowMaterial::WindowsBackdrop);
+        // 即使底层是高反差的桌面，窗口也只透出最多三分之一的系统材质。
+        assert!(base >= 170, "base={base}");
+        for layer in [sidebar, toolbar, card] {
+            assert!(base < layer && layer < 255, "base={base}, layer={layer}");
+        }
+        assert_eq!(sample(WindowMaterial::LiquidGlass), [0; 4]);
+        assert_eq!(sample(WindowMaterial::Fallback), [255; 4]);
     }
+}
+
+#[test]
+fn windows_backdrop_reaches_all_pages_and_controls_without_appkit_regions() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = AppWindow::new().unwrap();
+    ui.global::<crate::Glass>()
+        .on_track(|_| panic!("Windows 不应注册 AppKit 视图"));
+    ui.set_material(crate::WindowMaterial::WindowsBackdrop);
+    let app = ui.global::<App>();
+    app.set_performance_device_metrics(ModelRc::from(Rc::new(VecModel::from(vec![
+        crate::PerformanceMetric::default(); 6
+    ]))));
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(850, 550));
+    // 在每页的内容面板内取样，避免文字和图标。比较同一高度的窗口留白。
+    let points = [
+        (420, 92),
+        (510, 150),
+        (420, 355),
+        (420, 355),
+        (420, 355),
+        (420, 355),
+        (350, 245),
+        (520, 82),
+    ];
+    for scheme in [ColorScheme::Light, ColorScheme::Dark] {
+        ui.global::<Palette>().set_color_scheme(scheme);
+        for (tab, (x, y)) in points.into_iter().enumerate() {
+            app.set_active_tab(tab as i32);
+            let alpha = render_alpha(&window);
+            let (base, card) = (alpha(840, y), alpha(x, y));
+            assert!(
+                170 <= base && base < card && card < 255,
+                "tab {tab}, base={base}, card={card}"
+            );
+            if tab == 1 {
+                // 主按钮、下拉框、开关在卡片上仍能透出系统材质。
+                for value in [alpha(278, 75), alpha(456, 171), alpha(291, 276)] {
+                    assert!(value > card && value < 255, "control={value}, card={card}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn windows_dialogs_keep_the_backdrop_and_restore_page_on_close() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = AppWindow::new().unwrap();
+    ui.set_material(crate::WindowMaterial::WindowsBackdrop);
+    let app = ui.global::<App>();
+    app.set_active_tab(3);
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(850, 550));
+    let page = render_alpha(&window);
+    app.set_apk_install_visible(true);
+    let panel = render_alpha(&window);
+    assert!(!ui.get_modal());
+    assert!(panel(405, 140) > page(405, 140));
+    app.set_apk_drag_hover(true);
+    let drag = render_alpha(&window);
+    assert!(ui.get_modal());
+    assert!(drag(425, 180) > drag(425, 140) && drag(425, 180) < 255);
+    app.set_apk_drag_hover(false);
+    app.set_apk_install_visible(false);
+    app.set_json_extractor_visible(true);
+    let json = render_alpha(&window);
+    assert!(ui.get_modal());
+    assert!(json(425, 60) > json(425, 20) && json(425, 60) < 255);
+    app.set_json_extractor_visible(false);
+    assert!(!ui.get_modal());
+    assert_eq!(render_alpha(&window)(405, 140), page(405, 140));
 }
 
 // 无需真实桌面即可检查提交给 AppKit 的几何，以及页面销毁时的释放行为。

@@ -5,8 +5,8 @@ import { App } from "app_state.slint";
 
 export component ApkInstallPanel inherits FloatingSurface {
     border-radius: 22px;
-    drop-shadow-color: Glass.active ? transparent : Theme.shadow;
-    drop-shadow-blur: Glass.active ? 0px : 22px;
+    drop-shadow-color: Glass.appkit ? transparent : Theme.shadow;
+    drop-shadow-blur: Glass.appkit ? 0px : 22px;
     drop-shadow-offset-y: 7px;
     border-width: Glass.active ? 0px : 1px;
     border-color: Theme.edge;

@@ -50,7 +50,7 @@ export component AppWindow inherits Window {
     background: root.material == WindowMaterial.fallback ? Theme.canvas : transparent;
 
     if root.material == WindowMaterial.fallback: Rectangle { background: Theme.backdrop; }
-    if root.material == WindowMaterial.windows-backdrop: Rectangle { background: Theme.window-tint; }
+    if Glass.windows: Rectangle { background: Theme.window-tint; }
 
     sidebar := Sidebar {
         opacity: root.modal ? 0 : 1;
