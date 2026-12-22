@@ -3,6 +3,12 @@ use crate::{app_config, glass_ui, Glass, WindowMaterial};
 use slint::platform::Key;
 use std::path::Path;
 
+// 850 × 550 窗口下，玻璃设置卡片各行的点击位置。
+const SWITCH_Y: f32 = 331.;
+const TRANSPARENCY_Y: f32 = 369.;
+const BLUR_Y: f32 = 414.;
+const RESET_Y: f32 = 459.;
+
 fn settings(
     path: &Path,
     material: WindowMaterial,
@@ -22,13 +28,13 @@ fn sliders_preview_during_drag_and_save_on_release_at_minimum_size() {
     let glass = ui.global::<Glass>();
     assert_eq!((glass.get_transparency(), glass.get_blur()), (50., 75.));
     let initial = render_alpha(&window)(450, 12);
-    let position = LogicalPosition::new(552., 297.);
+    let position = LogicalPosition::new(552., TRANSPARENCY_Y);
     let button = PointerEventButton::Left;
     ui.window()
         .dispatch_event(WindowEvent::PointerMoved { position });
     ui.window()
         .dispatch_event(WindowEvent::PointerPressed { position, button });
-    let position = LogicalPosition::new(641., 297.);
+    let position = LogicalPosition::new(641., TRANSPARENCY_Y);
     ui.window()
         .dispatch_event(WindowEvent::PointerMoved { position });
     assert!(render_alpha(&window)(450, 12) < initial);
@@ -39,14 +45,14 @@ fn sliders_preview_during_drag_and_save_on_release_at_minimum_size() {
     assert_eq!(saved.glass_transparency, Some(75));
     assert_eq!(saved.glass_blur, Some(75));
 
-    click(ui.window(), 450., 342., button);
+    click(ui.window(), 450., BLUR_Y, button);
     press(&ui, Key::Home.into());
     press(&ui, Key::RightArrow.into());
     let saved = app_config::load_from(&path);
     assert_eq!(saved.glass_blur, Some(1));
     assert_eq!(saved.glass_transparency, Some(75));
     render(&window);
-    click(ui.window(), 770., 387., button);
+    click(ui.window(), 770., RESET_Y, button);
     assert_eq!((glass.get_transparency(), glass.get_blur()), (50., 75.));
     assert_eq!(render_alpha(&window)(450, 12), initial);
     flush();
@@ -68,14 +74,14 @@ fn toggling_restores_native_material_and_keeps_levels_after_restart() {
     let glass = ui.global::<Glass>();
     assert!(glass.get_available() && !glass.get_active());
     assert_eq!(render_alpha(&window)(450, 12), 255);
-    click(ui.window(), 480., 297., PointerEventButton::Left);
+    click(ui.window(), 480., TRANSPARENCY_Y, PointerEventButton::Left);
     assert_eq!(glass.get_transparency(), 35.);
-    click(ui.window(), 795., 259., PointerEventButton::Left);
+    click(ui.window(), 795., SWITCH_Y, PointerEventButton::Left);
     assert!(glass.get_appkit());
     assert!(!frames().is_empty());
     assert_eq!(render_alpha(&window)(450, 12), 0);
     assert_eq!(app_config::load_from(&path).glass_enabled, Some(true));
-    click(ui.window(), 795., 259., PointerEventButton::Left);
+    click(ui.window(), 795., SWITCH_Y, PointerEventButton::Left);
     assert!(frames().is_empty());
     assert_eq!(render_alpha(&window)(450, 12), 255);
     flush();
@@ -101,8 +107,8 @@ fn levels_are_clamped_and_unavailable_material_keeps_opaque_background() {
     let (ui, window, flush) = settings(&path, WindowMaterial::Fallback);
     let glass = ui.global::<Glass>();
     assert!(!glass.get_available() && glass.get_enabled());
-    click(ui.window(), 795., 259., PointerEventButton::Left);
-    click(ui.window(), 460., 342., PointerEventButton::Left);
+    click(ui.window(), 795., SWITCH_Y, PointerEventButton::Left);
+    click(ui.window(), 460., BLUR_Y, PointerEventButton::Left);
     assert_eq!((glass.get_transparency(), glass.get_blur()), (100., 0.));
     assert_eq!(render_alpha(&window)(450, 12), 255);
     flush();
@@ -169,12 +175,12 @@ fn windows_toggle_refreshes_the_backdrop_only_on_switch_changes() {
             .borrow_mut()
             .push(weak.unwrap().global::<Glass>().get_enabled());
     });
-    click(ui.window(), 470., 342., PointerEventButton::Left);
-    click(ui.window(), 795., 259., PointerEventButton::Left);
+    click(ui.window(), 470., BLUR_Y, PointerEventButton::Left);
+    click(ui.window(), 795., SWITCH_Y, PointerEventButton::Left);
     assert_eq!(render_alpha(&window)(450, 12), 255);
     ui.global::<Palette>().set_color_scheme(ColorScheme::Light);
     assert!(!glass.get_windows());
-    click(ui.window(), 795., 259., PointerEventButton::Left);
+    click(ui.window(), 795., SWITCH_Y, PointerEventButton::Left);
     assert!(glass.get_windows());
     assert!(render_alpha(&window)(450, 12) < 255);
     assert_eq!(&*requests.borrow(), &[false, true]);

@@ -16,6 +16,7 @@ use ikaros_usecase::{AppUseCases, DeviceUseCases, FileUseCases, LogcatUseCases};
 mod apk_drag;
 mod apk_install_ui;
 mod app_config;
+mod appearance_ui;
 #[cfg(test)]
 mod device_ui_tests;
 mod file_ui;
@@ -219,6 +220,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 在首帧前恢复外观和外部 scrcpy 路径。
     let flush_glass = {
         let config = app_config::load();
+        appearance_ui::bind(&app, &config, app_config::config_file_path());
         font_ui::bind(&app, &config);
         let flush = glass_ui::bind(&app, &config, app_config::config_file_path());
         let scrcpy_path = config

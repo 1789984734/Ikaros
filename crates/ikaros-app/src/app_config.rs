@@ -12,6 +12,9 @@ static CONFIG_IO: Mutex<()> = Mutex::new(());
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct AppConfig {
+    /// 未指定时跟随系统，手动模式保存为 light 或 dark。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub appearance_mode: Option<String>,
     /// 未指定字体时，界面跟随系统，日志与终端使用默认等宽字体。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ui_font: Option<String>,
@@ -157,6 +160,7 @@ mod tests {
     #[test]
     fn config_roundtrips_all_fields() {
         let config = AppConfig {
+            appearance_mode: Some("dark".into()),
             ui_font: Some("苹方-简".into()),
             code_font: Some("Cascadia Mono".into()),
             ui_font_size: Some(15),

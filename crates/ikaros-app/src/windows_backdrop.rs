@@ -1,14 +1,11 @@
 //! DWM 在整个客户区合成一份系统材质。Slint 的窗口、卡片、控件和浮层
 //! 使用同一透明表面，滚动或调整布局时无需重新设置 DWM 属性。
 
-use crate::{AppWindow, Glass, WindowMaterial};
-use i_slint_backend_winit::winit::{
-    event::WindowEvent,
-    window::{Theme, Window},
-};
+use crate::{AppWindow, Glass, Palette, WindowMaterial};
+use i_slint_backend_winit::winit::{event::WindowEvent, window::Window};
 use i_slint_backend_winit::{EventResult, WinitWindowAccessor};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use slint::{ComponentHandle, RenderingState};
+use slint::{language::ColorScheme, ComponentHandle, RenderingState};
 use windows_sys::Win32::{
     Foundation::HWND,
     Graphics::Dwm::{
@@ -44,13 +41,10 @@ pub fn bind(app: &AppWindow, mut on_event: impl FnMut(&WindowEvent) + 'static) {
 
     // winit 只保留一个窗口事件过滤器，所有拖放事件仍转交给安装处理器。
     let ui = app.as_weak();
+    let mut appearance = crate::appearance_ui::window_events(app);
     app.window().on_winit_window_event(move |_, event| {
-        if gpu
-            && matches!(
-                event,
-                WindowEvent::Focused(_) | WindowEvent::ThemeChanged(_)
-            )
-        {
+        appearance(event);
+        if gpu && matches!(event, WindowEvent::Focused(_)) {
             refresh(&ui);
         }
         on_event(event);
@@ -61,9 +55,10 @@ pub fn bind(app: &AppWindow, mut on_event: impl FnMut(&WindowEvent) + 'static) {
 fn refresh(ui: &slint::Weak<AppWindow>) {
     let Some(app) = ui.upgrade() else { return };
     let enabled = app.global::<Glass>().get_enabled();
+    let dark = app.global::<Palette>().get_color_scheme() == ColorScheme::Dark;
     let available = app
         .window()
-        .with_winit_window(|window| apply_backdrop(window, enabled))
+        .with_winit_window(|window| apply_backdrop(window, enabled, dark))
         .unwrap_or(false);
     app.set_material(if available {
         WindowMaterial::WindowsBackdrop
@@ -72,7 +67,7 @@ fn refresh(ui: &slint::Weak<AppWindow>) {
     });
 }
 
-fn apply_backdrop(window: &Window, enabled: bool) -> bool {
+fn apply_backdrop(window: &Window, enabled: bool, dark: bool) -> bool {
     let Ok(handle) = window.window_handle() else {
         return false;
     };
@@ -80,7 +75,6 @@ fn apply_backdrop(window: &Window, enabled: bool) -> bool {
         return false;
     };
     let hwnd = win32.hwnd.get() as HWND;
-    let dark = window.theme() == Some(Theme::Dark);
     set_attribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, i32::from(dark));
 
     // 前台使用 Desktop Acrylic，失焦或 Acrylic 不可用时使用 Mica。
