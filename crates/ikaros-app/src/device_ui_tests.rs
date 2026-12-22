@@ -97,7 +97,7 @@ fn every_tab_follows_appearance_changes_at_minimum_size() {
 }
 
 #[test]
-fn window_material_keeps_glass_translucent_and_content_opaque() {
+fn window_material_exposes_only_surfaces_composited_by_the_platform() {
     use crate::WindowMaterial;
     use slint::platform::software_renderer::PremultipliedRgbaColor;
 
@@ -122,9 +122,173 @@ fn window_material_keeps_glass_translucent_and_content_opaque() {
         assert!(base > 0 && base < sidebar && sidebar < 255);
         assert!(base < toolbar && toolbar < 255);
         assert_eq!(card, 255);
-        assert_eq!(render_alpha(WindowMaterial::LiquidGlass), [0, 0, 0, 255]);
+        assert_eq!(render_alpha(WindowMaterial::LiquidGlass), [0; 4]);
         assert_eq!(render_alpha(WindowMaterial::Fallback), [255; 4]);
     }
+}
+
+// 无需真实桌面即可检查提交给 AppKit 的几何，以及页面销毁时的释放行为。
+fn track_glass(
+    ui: &AppWindow,
+    window: &Rc<MinimalSoftwareWindow>,
+) -> impl Fn() -> Vec<crate::GlassFrame> {
+    use slint::Model;
+    let slots = Rc::new(RefCell::new(Vec::new()));
+    let tracked = slots.clone();
+    ui.global::<crate::Glass>().on_track(move |frame| {
+        let model = Rc::new(VecModel::from(vec![frame]));
+        tracked.borrow_mut().push(Rc::downgrade(&model));
+        ModelRc::from(model)
+    });
+    let window = window.clone();
+    move || {
+        render(&window);
+        slint::platform::update_timers_and_animations();
+        render(&window);
+        slots
+            .borrow()
+            .iter()
+            .filter_map(|slot| slot.upgrade()?.row_data(0))
+            .collect()
+    }
+}
+
+#[test]
+fn glass_follows_content_and_releases_old_pages_and_dialogs() {
+    use crate::{GlassKind, WindowMaterial};
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = AppWindow::new().unwrap();
+    let frames = track_glass(&ui, &window);
+    let app = ui.global::<App>();
+    ui.set_material(WindowMaterial::LiquidGlass);
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(850, 550));
+    for tab in 0..8 {
+        app.set_active_tab(tab);
+        let regions = frames();
+        // 性能页的工具栏固定在滚动区域上方。
+        let control = if tab == 6 {
+            GlassKind::Fixed
+        } else {
+            GlassKind::Control
+        };
+        for kind in [GlassKind::Chrome, GlassKind::Card, control] {
+            assert!(
+                regions.iter().any(|f| f.kind == kind
+                    && (kind != control || f.x > 230.)
+                    && f.width > 0.
+                    && f.height > 0.),
+                "tab {tab}: {kind:?}"
+            );
+        }
+        let scrolls = matches!(tab, 0 | 1 | 6 | 7);
+        assert_eq!(
+            regions
+                .iter()
+                .filter(|f| f.kind == GlassKind::Viewport)
+                .count(),
+            usize::from(scrolls),
+            "tab {tab}"
+        );
+    }
+    app.set_json_extractor_visible(true);
+    assert!(ui.get_modal());
+    let dialog = frames();
+    assert!(dialog
+        .iter()
+        .any(|f| f.kind == GlassKind::Overlay && f.x == 20. && f.width == 810.));
+    assert!(dialog.iter().any(|f| f.kind == GlassKind::OverlayControl));
+    app.set_json_extractor_visible(false);
+    assert!(!ui.get_modal());
+    assert!(frames()
+        .iter()
+        .all(|f| !matches!(f.kind, GlassKind::Overlay | GlassKind::OverlayControl)));
+    ui.set_material(WindowMaterial::Fallback);
+    assert!(frames().is_empty());
+}
+
+#[test]
+fn glass_tracks_scroll_and_resize_in_logical_points() {
+    use crate::{GlassKind, WindowMaterial};
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = AppWindow::new().unwrap();
+    let frames = track_glass(&ui, &window);
+    ui.set_material(WindowMaterial::LiquidGlass);
+    ui.global::<App>().set_active_tab(7);
+    ui.show().unwrap();
+    window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 2. });
+    window.set_size(slint::PhysicalSize::new(1700, 1100));
+    let first_card = || {
+        frames()
+            .into_iter()
+            .filter(|f| f.kind == GlassKind::Card)
+            .min_by(|a, b| a.y.total_cmp(&b.y))
+            .unwrap()
+    };
+    let initial = first_card();
+    assert_eq!(initial.width, 576.);
+    let position = LogicalPosition::new(550., 350.);
+    window.dispatch_event(WindowEvent::PointerMoved { position });
+    window.dispatch_event(WindowEvent::PointerScrolled {
+        position,
+        delta_x: 0.,
+        delta_y: -100.,
+    });
+    assert!(first_card().y < initial.y);
+    window.set_size(slint::PhysicalSize::new(2240, 1480));
+    assert_eq!(first_card().width, initial.width + 270.);
+}
+
+#[test]
+fn glass_select_and_toggle_persist_scrcpy_choices() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = AppWindow::new().unwrap();
+    ui.set_material(crate::WindowMaterial::LiquidGlass);
+    let app = ui.global::<App>();
+    app.set_active_tab(1);
+    let changes = Rc::new(Cell::new(0));
+    let observed = changes.clone();
+    app.on_scrcpy_preferences_changed(move || observed.set(observed.get() + 1));
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(850, 550));
+    render(&window);
+    click(ui.window(), 390., 174., PointerEventButton::Left);
+    render(&window);
+    click(ui.window(), 364., 238., PointerEventButton::Left);
+    assert!(app.get_scrcpy_max_size() > 0);
+    assert_eq!(changes.get(), 1);
+    render(&window);
+    click(ui.window(), 282., 279., PointerEventButton::Left);
+    assert!(app.get_scrcpy_audio());
+    assert_eq!(changes.get(), 2);
+}
+
+#[test]
+fn font_popup_glass_is_anchored_in_window_coordinates() {
+    use crate::GlassKind;
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = AppWindow::new().unwrap();
+    let frames = track_glass(&ui, &window);
+    ui.set_material(crate::WindowMaterial::LiquidGlass);
+    ui.global::<App>().set_active_tab(7);
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(850, 550));
+    frames();
+    click(ui.window(), 705., 136., PointerEventButton::Left);
+    let popup = frames()
+        .into_iter()
+        .find(|frame| frame.kind == GlassKind::Overlay)
+        .unwrap();
+    assert!(popup.x > 400. && popup.y > 136.);
+    assert!(popup.x + popup.width <= 850. && popup.y + popup.height <= 550.);
+    press(&ui, slint::platform::Key::Escape.into());
+    assert!(frames()
+        .iter()
+        .all(|frame| frame.kind != GlassKind::Overlay));
 }
 
 #[test]

@@ -1,15 +1,14 @@
-import { Theme } from "theme.slint";
+import { Glass, FloatingSurface, Theme } from "theme.slint";
 import { Button } from "controls.slint";
 import { ListView } from "std-widgets.slint";
 import { App } from "app_state.slint";
 
-export component ApkInstallPanel inherits Rectangle {
-    background: Theme.surface;
+export component ApkInstallPanel inherits FloatingSurface {
     border-radius: 22px;
-    drop-shadow-color: Theme.shadow;
-    drop-shadow-blur: 22px;
+    drop-shadow-color: Glass.active ? transparent : Theme.shadow;
+    drop-shadow-blur: Glass.active ? 0px : 22px;
     drop-shadow-offset-y: 7px;
-    border-width: 1px;
+    border-width: Glass.active ? 0px : 1px;
     border-color: Theme.edge;
     clip: true;
 
@@ -36,6 +35,7 @@ export component ApkInstallPanel inherits Rectangle {
             }
 
             if !App.apk_install_running: Button {
+                glass-kind: embedded;
                 text: "关闭";
                 clicked => { App.dismiss_apk_install_panel(); }
             }
@@ -67,6 +67,7 @@ export component ApkInstallPanel inherits Rectangle {
             }
 
             if App.apk_install_running: Button {
+                glass-kind: embedded;
                 height: 32px;
                 y: (parent.height - self.height) / 2;
                 text: App.apk_install_cancel_requested ? "等待当前安装完成" : "取消后续";

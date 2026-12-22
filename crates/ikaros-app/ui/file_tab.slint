@@ -1,5 +1,5 @@
 import { ScrollableText } from "status.slint";
-import { Theme } from "theme.slint";
+import { Glass, GlassPane, Theme } from "theme.slint";
 import { Button, LineEdit } from "controls.slint";
 import { ListView } from "std-widgets.slint";
 import { App } from "app_state.slint";
@@ -72,6 +72,7 @@ export component FileTab inherits VerticalLayout {
     Rectangle {
         clip: true;
         background: Theme.surface;
+        GlassPane { radius: parent.border-radius; }
         border-radius: Theme.radius;
         border-width: 1px;
         border-color: Theme.divider;
@@ -314,7 +315,7 @@ export component FileTab inherits VerticalLayout {
             if App.file_transfer_percent >= 0: Rectangle {
                 height: 4px;
                 border-radius: 2px;
-                background: Theme.surface;
+                background: Glass.active ? Theme.control : Theme.surface;
                 Rectangle {
                     x: 0;
                     y: 0;
@@ -349,6 +350,7 @@ export component FileTab inherits VerticalLayout {
         height: 52px;
         border-radius: Theme.radius;
         background: Theme.surface;
+        GlassPane { radius: parent.border-radius; }
         border-width: 1px;
         border-color: Theme.blue;
 
@@ -405,6 +407,7 @@ export component FileTab inherits VerticalLayout {
         height: confirmation.preferred-height;
         border-radius: Theme.radius;
         background: Theme.surface;
+        GlassPane { radius: parent.border-radius; }
         border-width: 1px;
         border-color: Theme.danger;
 

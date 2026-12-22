@@ -1,6 +1,6 @@
-import { Theme, PageScroll, Surface, Heading } from "theme.slint";
-import { Button, LineEdit } from "controls.slint";
-import { Switch, ComboBox } from "std-widgets.slint";
+import { Glass, TagGlass, Theme, PageScroll, Surface, Heading } from "theme.slint";
+import { Button, ChoiceButton, LineEdit, Toggle } from "controls.slint";
+import { ComboBox } from "std-widgets.slint";
 import { App } from "app_state.slint";
 import { ArgTag } from "scrcpy-tag.slint";
 import { ScrcpyParameterHelp } from "scrcpy-parameter-help.slint";
@@ -21,7 +21,27 @@ component VideoOption inherits HorizontalLayout {
         font-size: Theme.body-size;
         vertical-alignment: center;
     }
-    ComboBox {
+    if Glass.active: ChoiceButton {
+        value: root.choices[root.index];
+        accessible-label: root.title;
+        open => { menu.show({ x: 0px, y: self.height + 4px }); }
+        menu := ContextMenuArea {
+            x: 0px;
+            y: 0px;
+            width: 0px;
+            height: 0px;
+            Menu {
+                for choice[i] in root.choices: MenuItem {
+                    title: (i == root.index ? "✓  " : "     ") + choice;
+                    activated => {
+                        root.index = i;
+                        App.scrcpy_preferences_changed();
+                    }
+                }
+            }
+        }
+    }
+    if !Glass.active: ComboBox {
         model: root.choices;
         min-width: 0px;
         horizontal-stretch: 1;
@@ -64,7 +84,7 @@ component VideoOptions inherits Surface {
         Rectangle { height: 1px; background: Theme.divider; }
         HorizontalLayout {
             spacing: 28px;
-            Switch {
+            Toggle {
                 min-width: 0px;
                 preferred-width: 0px;
                 horizontal-stretch: 1;
@@ -72,7 +92,7 @@ component VideoOptions inherits Surface {
                 checked <=> App.scrcpy_audio;
                 toggled => { App.scrcpy_preferences_changed(); }
             }
-            Switch {
+            Toggle {
                 min-width: 0px;
                 preferred-width: 0px;
                 horizontal-stretch: 1;
@@ -108,7 +128,7 @@ component CustomArguments inherits Surface {
             color: Theme.muted;
         }
 
-        if App.scrcpy_custom_tags.length > 0: Flickable {
+        if App.scrcpy_custom_tags.length > 0: strip := Flickable {
             height: 30px;
             min-width: 0px;
             preferred-width: 0px;
@@ -120,6 +140,10 @@ component CustomArguments inherits Surface {
                 spacing: 8px;
 
                 for tag[idx] in App.scrcpy_custom_tags: ArgTag {
+                    TagGlass {
+                        left: strip.absolute-position.x;
+                        right: strip.absolute-position.x + strip.width;
+                    }
                     label: tag.text;
                     description: App.describe_scrcpy_parameter(tag.text);
                     selected: tag.selected;

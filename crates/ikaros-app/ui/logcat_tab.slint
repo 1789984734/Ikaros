@@ -1,7 +1,6 @@
 import { ScrollableText } from "status.slint";
-import { Theme } from "theme.slint";
-import { Button, Segments } from "controls.slint";
-import { Switch } from "std-widgets.slint";
+import { GlassPane, Theme } from "theme.slint";
+import { Button, Segments, Toggle } from "controls.slint";
 import { App } from "app_state.slint";
 import { LogcatView } from "logcat.slint";
 import { LogSearch } from "log-search.slint";
@@ -50,6 +49,7 @@ export component LogcatTab inherits Rectangle {
         Rectangle {
             clip: true;
             background: Theme.field;
+            GlassPane { radius: parent.border-radius; }
             border-radius: Theme.radius;
             border-width: 1px;
             border-color: Theme.divider;
@@ -81,7 +81,7 @@ export component LogcatTab inherits Rectangle {
         HorizontalLayout {
             spacing: 12px;
 
-            Switch {
+            Toggle {
                 y: (parent.height - self.height) / 2;
                 text: "自动换行";
                 checked <=> App.log_word_wrap;
@@ -124,7 +124,7 @@ export component LogcatTab inherits Rectangle {
         HorizontalLayout {
             spacing: 8px;
 
-            Switch {
+            Toggle {
                 y: (parent.height - self.height) / 2;
                 text: "同步保存到本地";
                 checked <=> App.is_log_recording_enabled;

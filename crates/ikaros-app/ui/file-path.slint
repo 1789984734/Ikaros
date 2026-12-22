@@ -1,5 +1,5 @@
 import { FieldPreview } from "controls.slint";
-import { Theme } from "theme.slint";
+import { FloatingSurface, Glass, GlassPane, Theme } from "theme.slint";
 export component FilePathBar inherits Rectangle {
     in property <string> current-path;
     in property <string> device;
@@ -19,6 +19,7 @@ export component FilePathBar inherits Rectangle {
     preferred-width: 0px;
     horizontal-stretch: 1;
     border-radius: Theme.field-radius;
+    GlassPane { kind: control; radius: parent.border-radius; }
     background: Theme.field;
     border-width: 1px;
     border-color: input.has-focus ? Theme.blue : Theme.edge;
@@ -148,7 +149,7 @@ export component FilePathBar inherits Rectangle {
         y: 4px;
         width: 46px;
         height: parent.height - 8px;
-        border-radius: 7px;
+        border-radius: Glass.active ? self.height / 2 : 7px;
         background: go-touch.has-hover ? Theme.selection : Theme.control;
         accessible-role: button;
         accessible-label: "前往输入的文件夹";
@@ -168,15 +169,11 @@ export component FilePathBar inherits Rectangle {
         }
     }
 
-    if root.showing: Rectangle {
+    if root.showing: FloatingSurface {
         x: root.width - self.width;
         y: root.height + 4px;
         width: root.popup-width;
         height: 8px + root.choices.length * 32px + 26px;
-        border-radius: Theme.field-radius;
-        border-width: 1px;
-        border-color: Theme.divider;
-        background: Theme.surface;
         VerticalLayout {
             padding: 4px;
             spacing: 0px;

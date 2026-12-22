@@ -1,4 +1,4 @@
-import { Theme } from "theme.slint";
+import { Glass, Theme } from "theme.slint";
 export component ArgTag inherits Rectangle {
     in property <string> label;
     in property <string> description;
@@ -39,7 +39,7 @@ export component ArgTag inherits Rectangle {
             text: root.label;
             font-size: Theme.caption-size;
             vertical-alignment: center;
-            color: root.selected ? Theme.blue : Theme.secondary;
+            color: root.selected ? (Glass.active ? Theme.ink : Theme.blue) : Theme.secondary;
             accessible-role: none;
         }
 

@@ -6,11 +6,11 @@
 
 ## 界面与外观
 
-Ikaros 跟随系统切换浅色和深色外观。侧栏与右上角的设备工具栏使用半透明材质，设备信息、文件列表、日志和图表保留实色背景。
+Ikaros 跟随系统切换浅色和深色外观。窗口材质会随系统版本、渲染器和辅助功能设置变化。
 
-- **macOS 26 及以上**使用默认 Metal 渲染器时，侧栏和设备工具栏采用 AppKit 原生 Liquid Glass。
+- **macOS 26 及以上**使用默认 Metal 渲染器时，窗口、侧栏、工具栏、卡片、按钮、输入框和弹窗采用 AppKit 原生 Liquid Glass。窗口会模糊后方内容，卡片和控件透出背景色并保留折射亮边。安装进度面板和下拉列表加深了文字区域的底色，防止与下层内容重叠。启动时若已开启「降低透明度」或「增强对比度」，应用使用不透明背景。
 - **Windows 11 22H2 及以上**使用 GPU 渲染时，窗口获得焦点后优先使用原生 Desktop Acrylic，失焦或 Acrylic 不可用时尝试 Mica。透明效果由 Windows 管理，可在「设置 → 个性化 → 颜色」中调整。
-- 旧版系统、软件渲染、Windows 高对比度模式或原生材质初始化失败时，使用 Slint 绘制同一套布局。
+- 旧版系统、软件渲染、Windows 高对比度模式或原生材质初始化失败时，使用 Slint 绘制同一套布局。Windows 和 Slint 模式下，设备信息、文件列表、日志和图表保留实色背景。
 
 在「设置 → 字体」中可分别设置「应用界面」和「日志与终端」的字体及字号。更改立即生效并自动保存。
 
@@ -190,8 +190,8 @@ cargo fmt --all -- --check
 更新版本并通过 PR 合入 `main` 后，为合并提交创建并推送对应标签，例如：
 
 ```bash
-git tag -a v1.3.0 -m "Ikaros v1.3.0"
-git push origin v1.3.0
+git tag -a v1.4.0 -m "Ikaros v1.4.0"
+git push origin v1.4.0
 ```
 
 标签触发 `.github/workflows/release.yml`，分别在 Ubuntu 和 macOS Runner 上构建两个平台。全部构建成功后，Workflow 自动创建同名 GitHub Release，并上传 `Ikaros-v<版本>-windows-x64.zip` 与 `Ikaros-v<版本>-macOS-universal-with-adb-scrcpy.zip`。

@@ -1,5 +1,5 @@
 import { ScrollableText } from "status.slint";
-import { Theme } from "theme.slint";
+import { GlassPane, Theme } from "theme.slint";
 import { Button, LineEdit, Segments } from "controls.slint";
 import { ListView } from "std-widgets.slint";
 import { App } from "app_state.slint";
@@ -39,6 +39,7 @@ export component AppsTab inherits VerticalLayout {
     Rectangle {
         clip: true;
         background: Theme.surface;
+        GlassPane { radius: parent.border-radius; }
         border-radius: Theme.radius;
         border-width: 1px;
         border-color: Theme.divider;

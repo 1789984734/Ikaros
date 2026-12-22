@@ -1,4 +1,4 @@
-import { Fonts, Theme } from "theme.slint";
+import { Fonts, Glass, GlassPane, Theme } from "theme.slint";
 import { Button, LineEdit } from "controls.slint";
 import { ListView, ScrollView } from "std-widgets.slint";
 import { App } from "app_state.slint";
@@ -29,10 +29,11 @@ export component JsonExtractorDialog inherits Rectangle {
         y: (parent.height - self.height) / 2;
         width: min(920px, parent.width - 40px);
         height: min(680px, parent.height - 88px);
-        background: Theme.surface;
+        background: Theme.dialog;
+        GlassPane { kind: overlay; radius: parent.border-radius; }
         border-radius: 22px;
-        drop-shadow-color: Theme.shadow;
-        drop-shadow-blur: 22px;
+        drop-shadow-color: Glass.active ? transparent : Theme.shadow;
+        drop-shadow-blur: Glass.active ? 0px : 22px;
         drop-shadow-offset-y: 7px;
         border-width: 1px;
         border-color: Theme.edge;
@@ -70,6 +71,7 @@ export component JsonExtractorDialog inherits Rectangle {
                 Rectangle { }
 
                 Button {
+                    glass-kind: overlay-control;
                     text: "复制完整 JSON";
                     glyph: @image-url("icons/copy.svg");
                     clicked => {
@@ -78,10 +80,11 @@ export component JsonExtractorDialog inherits Rectangle {
                 }
 
                 Button {
+                    glass-kind: overlay-control;
                     width: 30px;
                     height: 30px;
                     y: (parent.height - self.height) / 2;
-                    flat: true;
+                    flat: !Glass.active;
                     glyph: @image-url("icons/close.svg");
                     accessible-label: "关闭";
                     clicked => { App.close_json_extractor(); }
@@ -94,6 +97,7 @@ export component JsonExtractorDialog inherits Rectangle {
                 spacing: 10px;
 
                 search_input := LineEdit {
+                    glass-kind: overlay-control;
                     horizontal-stretch: 1;
                     glyph: @image-url("icons/search.svg");
                     placeholder-text: "搜索路径或值，如 data.qrCode、requestId";
@@ -106,6 +110,7 @@ export component JsonExtractorDialog inherits Rectangle {
                 }
 
                 if search_input.text != "": Button {
+                    glass-kind: overlay-control;
                     width: 60px;
                     text: "清空";
                     clicked => {
@@ -175,7 +180,7 @@ export component JsonExtractorDialog inherits Rectangle {
                 horizontal-stretch: 1;
                 vertical-stretch: 1;
                 min-height: 100px;
-                background: Theme.surface;
+                background: Glass.active ? Theme.inset : Theme.surface;
                 border-radius: 6px;
                 border-width: 1px;
                 border-color: Theme.divider;
@@ -276,6 +281,7 @@ export component JsonExtractorDialog inherits Rectangle {
                                 alignment: center;
 
                                 Button {
+                                    glass-kind: embedded;
                                     width: 65px;
                                     height: 26px;
                                     y: (parent.height - self.height) / 2;
@@ -287,6 +293,7 @@ export component JsonExtractorDialog inherits Rectangle {
                                 }
 
                                 Button {
+                                    glass-kind: embedded;
                                     width: 65px;
                                     height: 26px;
                                     y: (parent.height - self.height) / 2;
@@ -312,7 +319,7 @@ export component JsonExtractorDialog inherits Rectangle {
             // 下半部分：选中字段详情预览面板（Detail Card）
             detail_card := Rectangle {
                 height: min(160px, dialog.height * 0.24);
-                background: Theme.surface;
+                background: Glass.active ? Theme.inset : Theme.surface;
                 border-radius: Theme.radius;
                 border-width: 1px;
                 border-color: Theme.divider;
@@ -363,6 +370,7 @@ export component JsonExtractorDialog inherits Rectangle {
                         Rectangle { }
 
                         if root.current_item.formatted_value != "": Button {
+                            glass-kind: overlay-control;
                             text: "复制完整值";
                             clicked => {
                                 App.copy_clipboard(root.current_item.formatted_value);
@@ -370,6 +378,7 @@ export component JsonExtractorDialog inherits Rectangle {
                         }
 
                         if root.current_item.path != "": Button {
+                            glass-kind: overlay-control;
                             text: "复制键名";
                             clicked => {
                                 App.copy_clipboard(root.current_item.path);
@@ -443,6 +452,7 @@ export component JsonExtractorDialog inherits Rectangle {
                 }
 
                 Button {
+                    glass-kind: overlay-control;
                     width: 80px;
                     text: "关闭";
                     clicked => { App.close_json_extractor(); }
