@@ -6,7 +6,9 @@
 
 ## 界面与外观
 
-Ikaros 跟随系统切换浅色和深色外观。窗口材质会随系统版本、渲染器和辅助功能设置变化。
+在 macOS 和 Windows 上，可在「设置 → 外观模式」中选择「跟随系统」「浅色」或「深色」。默认跟随系统，切换后立即生效并自动保存。选定浅色或深色后，系统外观变化不会影响应用。关闭玻璃效果后也可切换外观。
+
+窗口材质会随系统版本、渲染器和辅助功能设置变化。
 
 - **macOS 26 及以上**使用默认 Metal 渲染器时，窗口、侧栏、工具栏、卡片、按钮、输入框和弹窗采用 AppKit 原生 Liquid Glass。整窗玻璃上方有一层额外的原生模糊，柔化后方窗口的文字和明暗分界。卡片和控件绘制在模糊层上方，保留清晰的折射亮边。启动时若已开启「降低透明度」或「增强对比度」，应用使用不透明背景。
 - **Windows 11 22H2 及以上**使用 GPU 渲染时，窗口获得焦点后优先使用原生 Desktop Acrylic，失焦或 Acrylic 不可用时尝试 Mica。窗口、卡片、按钮和弹窗共享 Windows 桌面窗口管理器（DWM）合成的系统材质。系统负责背景模糊，应用在上方加一层半透明底色以降低背景反差，再为各层绘制圆角和高光。可在「设置 → 个性化 → 颜色」中调整系统透明效果。
@@ -198,8 +200,8 @@ cargo fmt --all -- --check
 更新版本并通过 PR 合入 `main` 后，为合并提交创建并推送对应标签，例如：
 
 ```bash
-git tag -a v1.6.0 -m "Ikaros v1.6.0"
-git push origin v1.6.0
+git tag -a v1.7.0 -m "Ikaros v1.7.0"
+git push origin v1.7.0
 ```
 
 标签触发 `.github/workflows/release.yml`，分别在 Ubuntu 和 macOS Runner 上构建两个平台。全部构建成功后，Workflow 自动创建同名 GitHub Release，并上传 `Ikaros-v<版本>-windows-x64.zip` 与 `Ikaros-v<版本>-macOS-universal-with-adb-scrcpy.zip`。

@@ -2,6 +2,15 @@ import { Palette, ScrollView } from "std-widgets.slint";
 
 export enum WindowMaterial { fallback, liquid-glass, windows-backdrop }
 
+// unknown 表示用户未指定明暗。Palette 始终用于实际显示的配色。
+export global Appearance {
+    in property <ColorScheme> mode: ColorScheme.unknown;
+    in property <ColorScheme> system-scheme;
+    out property <ColorScheme> effective: mode == ColorScheme.unknown ? system-scheme : mode;
+    in property <bool> save-failed;
+    callback select(ColorScheme);
+}
+
 // 由 Slint 排版，AppKit 只绘制材质。每个窗口独立持有这些区域。
 export enum GlassKind { chrome, fixed, card, control, overlay, overlay-control, viewport, embedded }
 export struct GlassFrame {

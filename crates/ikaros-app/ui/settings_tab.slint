@@ -1,8 +1,23 @@
 import { Slider, Switch } from "std-widgets.slint";
 import { App } from "app_state.slint";
-import { Button, LineEdit } from "controls.slint";
+import { Button, LineEdit, Segments } from "controls.slint";
 import { FontPicker } from "font-picker.slint";
-import { Fonts, FontRole, Glass, WindowMaterial, Theme, PageScroll, Surface, Heading, Caption } from "theme.slint";
+import { Appearance, Fonts, FontRole, Glass, WindowMaterial, Theme, PageScroll, Surface, Heading, Caption } from "theme.slint";
+
+component PreferenceHeader inherits HorizontalLayout {
+    in property <string> title;
+    in property <image> glyph;
+    spacing: 9px;
+    Image {
+        width: 19px;
+        height: 19px;
+        y: (parent.height - self.height) / 2;
+        source: root.glyph;
+        colorize: Theme.blue;
+    }
+    Heading { text: root.title; horizontal-stretch: 1; }
+    @children
+}
 
 component PreferencesGroup inherits Surface {
     in property <string> title;
@@ -16,16 +31,9 @@ component PreferencesGroup inherits Surface {
     content := VerticalLayout {
         padding: 18px;
         spacing: 13px;
-        HorizontalLayout {
-            spacing: 9px;
-            Image {
-                width: 19px;
-                height: 19px;
-                y: (parent.height - self.height) / 2;
-                source: root.glyph;
-                colorize: Theme.blue;
-            }
-            Heading { text: root.title; horizontal-stretch: 1; }
+        PreferenceHeader {
+            title: root.title;
+            glyph: root.glyph;
             if root.show-switch: Switch {
                 accessible-label: root.title;
                 checked <=> root.checked;
@@ -78,6 +86,33 @@ export component SettingsTab inherits PageScroll {
         if Fonts.save-failed: Caption {
             text: "字体已应用，但无法保存。请检查配置文件和目录权限。";
             color: Theme.danger;
+        }
+    }
+
+    Surface {
+        height: appearance-content.preferred-height;
+        appearance-content := VerticalLayout {
+            padding: 12px;
+            padding-left: 18px;
+            padding-right: 18px;
+            spacing: 10px;
+            PreferenceHeader {
+                title: "外观模式";
+                glyph: @image-url("icons/appearance.svg");
+                Segments {
+                    options: ["跟随系统", "浅色", "深色"];
+                    current: Appearance.mode == ColorScheme.light ? 1
+                        : Appearance.mode == ColorScheme.dark ? 2 : 0;
+                    select(index) => {
+                        Appearance.select(index == 1 ? ColorScheme.light
+                            : index == 2 ? ColorScheme.dark : ColorScheme.unknown);
+                    }
+                }
+            }
+            if Appearance.save-failed: Caption {
+                text: "外观模式已应用，但无法保存。请检查配置文件和目录权限。";
+                color: Theme.danger;
+            }
         }
     }
 

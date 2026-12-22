@@ -58,7 +58,9 @@ pub fn bind(app: &AppWindow, mut on_event: impl FnMut(&winit::event::WindowEvent
     }
 
     // Slint creates the native window only after its event loop starts.
+    let mut appearance = crate::appearance_ui::window_events(app);
     window.on_winit_window_event(move |window, event| {
+        appearance(event);
         if !initialized {
             if let Some((found_layer, installed)) = window
                 .with_winit_window(|w| init_window(w, use_glass.then_some(&scene)))
