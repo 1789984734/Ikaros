@@ -18,7 +18,7 @@ component VideoOption inherits HorizontalLayout {
         width: 60px;
         text: root.title;
         color: Theme.ink;
-        font-size: 13px;
+        font-size: Theme.body-size;
         vertical-alignment: center;
     }
     ComboBox {
@@ -103,7 +103,7 @@ component CustomArguments inherits Surface {
         }
         if App.scrcpy_custom_tags.length == 0: Text {
             text: "将常用参数存为标签，点按标签即可添加或移除参数。";
-            font-size: 12px;
+            font-size: Theme.caption-size;
             vertical-alignment: center;
             color: Theme.muted;
         }
@@ -170,7 +170,7 @@ export component ScrcpyTab inherits PageScroll {
                             ? "投屏异常退出：" + App.mirroring_error
                             : "可在独立窗口中操控设备，共享音频和剪贴板。";
             vertical-alignment: center;
-            font-size: 13px;
+            font-size: Theme.body-size;
             color: App.mirroring_phase == 1 || App.mirroring_phase == 2 ? Theme.warning
                 : App.is_mirroring ? Theme.positive
                 : App.mirroring_error != "" ? Theme.danger : Theme.secondary;

@@ -26,7 +26,7 @@ component WirelessHistoryItem inherits Rectangle {
 
             address-label := Text {
                 text: root.address;
-                font-size: 11px;
+                font-size: Theme.hint-size;
                 color: Theme.secondary;
                 vertical-alignment: center;
                 accessible-role: none;
@@ -111,7 +111,7 @@ component WirelessPanel inherits Surface {
 
             Text {
                 text: "最近连接";
-                font-size: 11px;
+                font-size: Theme.hint-size;
                 color: Theme.muted;
                 vertical-alignment: center;
             }

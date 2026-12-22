@@ -42,7 +42,7 @@ export component ScrcpyParameterHelp inherits Rectangle {
             Text {
                 min-width: 0px;
                 text: "scrcpy " + root.version + " 官方文档";
-                font-size: 11px;
+                font-size: Theme.hint-size;
                 color: Theme.secondary;
                 vertical-alignment: center;
                 overflow: elide;
@@ -52,7 +52,7 @@ export component ScrcpyParameterHelp inherits Rectangle {
 
         if root.expanded: Text {
             text: "点击参数示例可复制，参数值可按需修改；-Sw 等同于 -S -w。";
-            font-size: 11px;
+            font-size: Theme.hint-size;
             color: Theme.secondary;
             wrap: word-wrap;
         }
@@ -66,7 +66,7 @@ export component ScrcpyParameterHelp inherits Rectangle {
                 vertical-alignment: center;
                 text: "参数示例";
                 color: Theme.secondary;
-                font-size: 12px;
+                font-size: Theme.caption-size;
             }
             Text {
                 x: root.example-width + 24px;
@@ -75,7 +75,7 @@ export component ScrcpyParameterHelp inherits Rectangle {
                 vertical-alignment: center;
                 text: "作用";
                 color: Theme.secondary;
-                font-size: 12px;
+                font-size: Theme.caption-size;
             }
             Text {
                 x: parent.width - 68px;
@@ -85,7 +85,7 @@ export component ScrcpyParameterHelp inherits Rectangle {
                 vertical-alignment: center;
                 text: "来源";
                 color: Theme.secondary;
-                font-size: 12px;
+                font-size: Theme.caption-size;
             }
         }
 
@@ -109,7 +109,7 @@ export component ScrcpyParameterHelp inherits Rectangle {
                         alignment: center;
                         Text {
                             text: parameter.example;
-                            font-size: 12px;
+                            font-size: Theme.caption-size;
                             color: copy-touch.has-hover ? Theme.ink : Theme.blue;
                             wrap: word-wrap;
                             accessible-role: button;
@@ -123,7 +123,7 @@ export component ScrcpyParameterHelp inherits Rectangle {
                         if parameter.aliases != "": Text {
                             text: parameter.aliases;
                             wrap: word-wrap;
-                            font-size: 11px;
+                            font-size: Theme.hint-size;
                             color: Theme.muted;
                         }
                     }
@@ -134,7 +134,7 @@ export component ScrcpyParameterHelp inherits Rectangle {
                         horizontal-stretch: 1;
                         text: parameter.description;
                         line-height-factor: Theme.line-spacing;
-                        font-size: 12px;
+                        font-size: Theme.caption-size;
                         color: Theme.secondary;
                         wrap: word-wrap;
                         vertical-alignment: center;

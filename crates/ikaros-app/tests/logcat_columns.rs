@@ -13,6 +13,7 @@ thread_local! {
 
 slint::slint! {
     import { LogcatView } from "../ui/logcat.slint";
+    export { Fonts } from "../ui/theme.slint";
     export component ColumnTestWindow inherits Window {
         width: 900px;
         height: 80px;
@@ -21,13 +22,15 @@ slint::slint! {
         in property <bool> show-level: true;
         in property <bool> show-tag: true;
         in property <bool> wrapping;
+        in property <length> view-width: 900px;
         in property <string> package-filter: "com.example";
         in property <string> package-display: "com.example";
         in property <string> tag-text: "Network";
         in property <string> message-text: "message-body";
         callback add-filter(string, string);
         LogcatView {
-            width: parent.width;
+            x: 0px;
+            width: root.view-width;
             height: parent.height;
             entries: [{
                 timestamp: "now", package_name: root.package-display, level: "I",
@@ -144,24 +147,73 @@ fn click(ui: &ColumnTestWindow, x: f32, y: f32, button: PointerEventButton) {
 }
 
 fn choose_last_menu_action(ui: &ColumnTestWindow, window: &MinimalSoftwareWindow, x: f32) {
+    choose_last_menu_action_at(ui, window, x, 12.);
+}
+
+fn choose_last_menu_action_at(
+    ui: &ColumnTestWindow,
+    window: &MinimalSoftwareWindow,
+    x: f32,
+    y: f32,
+) {
+    // 避开右击时高亮的日志行，只测量下方菜单发生变化的区域。
+    let below_row = y as u32 + 32;
     let before = render(window);
-    click(ui, x, 12., PointerEventButton::Right);
+    click(ui, x, y, PointerEventButton::Right);
     let after = render(window);
     let mut left = after.width();
     let mut bottom = 0;
     for (index, (old, new)) in before.as_slice().iter().zip(after.as_slice()).enumerate() {
         let y = index as u32 / after.width();
-        if y > 30 && old != new {
+        if y > below_row && old != new {
             left = left.min(index as u32 % after.width());
             bottom = bottom.max(y);
         }
     }
-    assert!(bottom > 30, "the context menu must be visible at x={x}");
+    assert!(
+        bottom > below_row,
+        "the context menu must be visible at x={x}"
+    );
     click(
         ui,
         (left + 15) as f32,
         (bottom - 12) as f32,
         PointerEventButton::Left,
+    );
+}
+
+#[test]
+fn large_wrapped_message_uses_the_full_row_and_its_own_context_filter() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = ColumnTestWindow::new().unwrap();
+    let fonts = ui.global::<Fonts>();
+    ui.set_view_width(576.);
+    ui.set_wrapping(true);
+    let filters = Rc::new(RefCell::new(Vec::new()));
+    let captured = filters.clone();
+    ui.on_add_filter(move |field, value| captured.borrow_mut().push((field, value)));
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(900, 400));
+    let message = [248, 248, 242];
+    let initial = marker_x(&render(&window), message).unwrap();
+    fonts.set_ui_size(fonts.get_ui_range().maximum);
+    assert_eq!(marker_x(&render(&window), message), Some(initial));
+    fonts.set_code_size(fonts.get_code_range().maximum);
+    let pixels = render(&window);
+    // 放大后正文从第二行左侧开始。此处右击不能误选上面的包名或时间戳。
+    let index = pixels
+        .as_slice()
+        .iter()
+        .enumerate()
+        .position(|(i, p)| i % 900 < 40 && p.r > 235 && p.g > 235 && p.b > 230)
+        .expect("large message should start at the left inset");
+    let y = (index / 900) as f32;
+    assert!(y > 30.);
+    choose_last_menu_action_at(&ui, &window, 150., y + 2.);
+    assert_eq!(
+        filters.borrow().as_slice(),
+        &[("message".into(), "message-body".into())]
     );
 }
 

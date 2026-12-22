@@ -33,7 +33,7 @@ component QuickAction inherits Button {
         Text {
             text: root.label;
             color: root.enabled ? Theme.ink : Theme.disabled;
-            font-size: 12px;
+            font-size: Theme.caption-size;
             font-weight: 500;
             horizontal-alignment: center;
         }
@@ -77,7 +77,7 @@ component DeviceIdentity inherits VerticalLayout {
     CopyText {
         text: App.device_model;
         font-weight: 700;
-        font-size: 21px;
+        font-size: Theme.text-size(21px);
         min-width: 0px;
         wrap: word-wrap;
         overflow: clip;
@@ -89,14 +89,14 @@ component DeviceIdentity inherits VerticalLayout {
         CopyText {
             text: App.device_brand;
             min-width: 0px;
-            font-size: 13px;
+            font-size: Theme.body-size;
             idle_color: Theme.secondary;
             copy => { App.copy_clipboard(self.text); }
         }
         Rectangle { width: 1px; height: 14px; y: (parent.height - self.height) / 2; background: Theme.edge; }
         CopyText {
             text: "电量 " + App.device_battery;
-            font-size: 13px;
+            font-size: Theme.body-size;
             idle_color: Theme.positive;
             copy => { App.copy_clipboard(App.device_battery); }
         }
@@ -104,7 +104,7 @@ component DeviceIdentity inherits VerticalLayout {
     }
     CopyText {
         text: App.current_serial;
-        font-size: 12px;
+        font-size: Theme.caption-size;
         wrap: word-wrap;
         overflow: clip;
         line-height-factor: Theme.line-spacing;
@@ -139,10 +139,10 @@ export component DeviceSummary inherits Surface {
             alignment: center;
             spacing: 9px;
             horizontal-stretch: 1;
-            Heading { text: "连接 Android 设备"; font-size: 21px; }
+            Heading { text: "连接 Android 设备"; font-size: Theme.text-size(21px); }
             Caption {
                 text: "打开 USB 调试，用数据线连接电脑，然后在设备上允许调试。也可以在下方输入无线调试地址。";
-                font-size: 13px;
+                font-size: Theme.body-size;
                 color: Theme.secondary;
                 min-width: 0px;
             }
@@ -173,7 +173,7 @@ component DetailRow inherits Rectangle {
         spacing: 12px;
         Text {
             text: root.label;
-            font-size: 13px;
+            font-size: Theme.body-size;
             color: Theme.secondary;
             vertical-alignment: center;
         }
@@ -181,7 +181,7 @@ component DetailRow inherits Rectangle {
             text: root.value;
             enabled: root.value != "未知";
             font-weight: 500;
-            font-size: 13px;
+            font-size: Theme.body-size;
             horizontal-alignment: right;
             min-width: 0px;
             preferred-width: 0px;

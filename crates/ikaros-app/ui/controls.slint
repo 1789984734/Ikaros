@@ -9,7 +9,7 @@ export component Button inherits FocusScope {
     in property <bool> selected;
     in property <color> icon-color: root.foreground;
     in property <length> icon-size: 16px;
-    in property <length> font-size: 13px;
+    in property <length> font-size: Theme.body-size;
     callback clicked();
 
     private property <color> foreground: !root.enabled ? Theme.disabled : root.primary ? #ffffff
@@ -107,7 +107,7 @@ export component Segments inherits Rectangle {
         for option[index] in root.options: Button {
             flat: true;
             text: option;
-            font-size: 12px;
+            font-size: Theme.caption-size;
             selected: index == root.current;
             accessible-checkable: true;
             accessible-checked: self.selected;
@@ -131,7 +131,7 @@ export component FieldPreview inherits Text {
     horizontal-alignment: left;
     overflow: elide;
     color: root.showing-value ? Theme.ink : root.placeholder-color;
-    font-size: 13px;
+    font-size: Theme.body-size;
     accessible-role: none;
     if root.showing-value && root.preferred-width > root.width: Tooltip {
         text: @markdown("\{root.value}");
@@ -143,6 +143,7 @@ export component LineEdit inherits Rectangle {
     in property <bool> enabled <=> input.enabled;
     in property <string> placeholder-text;
     in property <string> font-family;
+    in property <length> font-size: Theme.body-size;
     in property <image> glyph;
     callback edited(string);
     callback accepted(string);
@@ -176,6 +177,7 @@ export component LineEdit inherits Rectangle {
             preview := FieldPreview {
                 value: input.text;
                 font-family: self.showing-value ? root.font-family : "";
+                font-size: self.showing-value ? root.font-size : Theme.body-size;
                 focused: input.has-focus;
                 composing: input.preedit-text != "";
                 placeholder: root.placeholder-text;
@@ -194,7 +196,7 @@ export component LineEdit inherits Rectangle {
                 font-family: root.font-family;
                 horizontal-alignment: left;
                 vertical-alignment: center;
-                font-size: 13px;
+                font-size: root.font-size;
                 color: preview.showing-value ? transparent : root.enabled ? Theme.ink : Theme.disabled;
                 selection-background-color: Theme.action;
                 selection-foreground-color: #ffffff;

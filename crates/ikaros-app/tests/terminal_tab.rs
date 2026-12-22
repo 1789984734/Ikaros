@@ -17,6 +17,7 @@ slint::slint! {
     import { TerminalTab } from "../ui/terminal_tab.slint";
     import { App } from "../ui/app_state.slint";
     export { App }
+    export { Fonts } from "../ui/theme.slint";
 
     export component TerminalTestWindow inherits Window {
         width: 700px;
@@ -97,6 +98,28 @@ fn has_visible_green_output_pixels(pixels: &SharedPixelBuffer<Rgb8Pixel>) -> boo
         let y = idx / width;
         y >= 60 && pixel.g >= 80 && pixel.g > pixel.r.saturating_add(30) && pixel.g > pixel.b
     })
+}
+
+#[test]
+fn only_code_size_changes_terminal_output_layout() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = TerminalTestWindow::new().unwrap();
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(700, 320));
+    let fonts = ui.global::<Fonts>();
+    ui.global::<App>()
+        .set_shell_output("term output\n".repeat(40).into());
+    render_frames(&window, 4);
+    let initial = ui.get_output_content_height();
+    fonts.set_ui_size(fonts.get_ui_range().maximum);
+    render_frames(&window, 4);
+    assert_eq!(ui.get_output_content_height(), initial);
+    fonts.set_code_size(fonts.get_code_range().maximum);
+    render_frames(&window, 6);
+    assert!(ui.get_output_content_height() > initial);
+    let bottom = ui.get_output_visible_height() - ui.get_output_content_height();
+    assert!((ui.get_output_scroll_y() - bottom).abs() < 1.0);
 }
 
 #[test]

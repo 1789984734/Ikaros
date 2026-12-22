@@ -40,7 +40,7 @@ component NavItem inherits Button {
                 text: Navigation.titles[root.tab];
                 color: root.accessible-checked ? Theme.blue : Theme.ink;
                 font-weight: root.accessible-checked ? 600 : 400;
-                font-size: 14px;
+                font-size: Theme.text-size(14px);
                 vertical-alignment: center;
             }
         }
@@ -55,7 +55,7 @@ component GroupLabel inherits Rectangle {
         text: root.text;
         color: Theme.muted;
         font-weight: 600;
-        font-size: 12px;
+        font-size: Theme.caption-size;
         vertical-alignment: center;
     }
 }
@@ -67,7 +67,7 @@ component DeviceList inherits VerticalLayout {
         text: "尚未连接设备";
         color: Theme.muted;
         height: 36px;
-        font-size: 13px;
+        font-size: Theme.body-size;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -102,14 +102,14 @@ component DeviceList inherits VerticalLayout {
                         text: dev.label;
                         color: Theme.ink;
                         font-weight: 600;
-                        font-size: 13px;
+                        font-size: Theme.body-size;
                         min-width: 0px;
                         overflow: elide;
                     }
                     if dev.label != dev.serial: Text {
                         text: dev.serial;
                         color: Theme.muted;
-                        font-size: 11px;
+                        font-size: Theme.hint-size;
                         min-width: 0px;
                         overflow: elide;
                     }
@@ -164,7 +164,7 @@ component DevicePicker inherits Rectangle {
         width: parent.width;
         height: root.button-height;
         text: "复制三项标识";
-        font-size: 12px;
+        font-size: Theme.caption-size;
         glyph: @image-url("icons/copy.svg");
         icon-size: 14px;
         flat: true;

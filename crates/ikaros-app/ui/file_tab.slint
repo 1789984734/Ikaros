@@ -7,15 +7,18 @@ import { ToolbarIconButton } from "widgets.slint";
 import { FilePathBar } from "file-path.slint";
 
 export component FileTab inherits VerticalLayout {
-    private property <bool> compact: root.width < 780px;
-    private property <length> time-column-width: compact ? 118px : 184px;
-    private property <length> kind-width: compact ? 44px : 64px;
-    private property <length> size-width: compact ? 76px : 88px;
+    private property <bool> compact: root.width < max(780px, 60 * Theme.caption-size);
+    private property <length> time-column-width: compact ? max(118px, 8.2 * Theme.caption-size)
+        : max(184px, 15.5 * Theme.caption-size);
+    private property <length> kind-width: compact ? max(44px, 3.2 * Theme.caption-size) : 64px;
+    private property <length> size-width: max(compact ? 76px : 88px, 6.2 * Theme.caption-size);
     private property <length> column-gap: compact ? 10px : 16px;
     private property <length> name-inset: 25px;
 
     pure function display-time(value: string) -> string {
-        return root.compact ? value.replace-all(" 日 ", " 日\n") : value;
+        if !root.compact { return value; }
+        let split = value.replace-all(" 日 ", " 日\n");
+        return Theme.caption-size > 12px ? split.replace-all(" ", "") : split;
     }
     spacing: 12px;
 
@@ -122,23 +125,23 @@ export component FileTab inherits VerticalLayout {
                         preferred-width: 0px;
                         horizontal-stretch: 1;
                         clicked => { App.sort_files(0); }
-                        Text { x: root.name-inset; width: parent.width - self.x; text: App.file_sort_key == 0 ? (App.file_sort_asc ? "名称 ↑" : "名称 ↓") : "名称"; font-size: 12px; font-weight: 600; color: App.file_sort_key == 0 ? Theme.ink : Theme.secondary; horizontal-alignment: left; vertical-alignment: center; }
+                        Text { x: root.name-inset; width: parent.width - self.x; text: App.file_sort_key == 0 ? (App.file_sort_asc ? "名称 ↑" : "名称 ↓") : "名称"; font-size: Theme.caption-size; font-weight: 600; color: App.file_sort_key == 0 ? Theme.ink : Theme.secondary; horizontal-alignment: left; vertical-alignment: center; }
                     }
-                    Text { width: root.kind-width; text: "类型"; font-size: 12px; font-weight: 600; color: Theme.secondary; vertical-alignment: center; }
+                    Text { width: root.kind-width; text: "类型"; font-size: Theme.caption-size; font-weight: 600; color: Theme.secondary; vertical-alignment: center; }
                     TouchArea {
                         width: root.size-width;
                         clicked => { App.sort_files(1); }
-                        Text { width: parent.width; text: App.file_sort_key == 1 ? (App.file_sort_asc ? "大小 ↑" : "大小 ↓") : "大小"; font-size: 12px; font-weight: 600; color: App.file_sort_key == 1 ? Theme.ink : Theme.secondary; vertical-alignment: center; horizontal-alignment: left; }
+                        Text { width: parent.width; text: App.file_sort_key == 1 ? (App.file_sort_asc ? "大小 ↑" : "大小 ↓") : "大小"; font-size: Theme.caption-size; font-weight: 600; color: App.file_sort_key == 1 ? Theme.ink : Theme.secondary; vertical-alignment: center; horizontal-alignment: left; }
                     }
                     TouchArea {
                         width: root.time-column-width;
                         clicked => { App.sort_files(3); }
-                        Text { width: parent.width; text: App.file_sort_key == 3 ? (App.file_sort_asc ? "创建时间 ↑" : "创建时间 ↓") : "创建时间"; font-size: 12px; font-weight: 600; color: App.file_sort_key == 3 ? Theme.ink : Theme.secondary; vertical-alignment: center; }
+                        Text { width: parent.width; text: App.file_sort_key == 3 ? (App.file_sort_asc ? "创建时间 ↑" : "创建时间 ↓") : "创建时间"; font-size: Theme.caption-size; font-weight: 600; color: App.file_sort_key == 3 ? Theme.ink : Theme.secondary; vertical-alignment: center; }
                     }
                     TouchArea {
                         width: root.time-column-width;
                         clicked => { App.sort_files(2); }
-                        Text { width: parent.width; text: App.file_sort_key == 2 ? (App.file_sort_asc ? "修改时间 ↑" : "修改时间 ↓") : "修改时间"; font-size: 12px; font-weight: 600; color: App.file_sort_key == 2 ? Theme.ink : Theme.secondary; vertical-alignment: center; }
+                        Text { width: parent.width; text: App.file_sort_key == 2 ? (App.file_sort_asc ? "修改时间 ↑" : "修改时间 ↓") : "修改时间"; font-size: Theme.caption-size; font-weight: 600; color: App.file_sort_key == 2 ? Theme.ink : Theme.secondary; vertical-alignment: center; }
                     }
                 }
             }
@@ -149,7 +152,7 @@ export component FileTab inherits VerticalLayout {
                 content-width: self.visible-width;
                 for item[index] in App.file_items: Rectangle {
                     width: file_list.content-width;
-                    height: max(root.compact ? 50px : 40px, file-name.preferred-height + 14px);
+                    height: max(root.compact ? 50px : 40px, cells.preferred-height + 10px);
                     background: touch_item.has-hover ? Theme.hover : Math.mod(index, 2) == 0 ? transparent : Theme.control;
 
                     touch_item := TouchArea {
@@ -163,7 +166,7 @@ export component FileTab inherits VerticalLayout {
                         }
                     }
 
-                    HorizontalLayout {
+                    cells := HorizontalLayout {
                         padding-left: 14px;
                         padding-right: 18px;
                         spacing: root.column-gap;
@@ -180,12 +183,12 @@ export component FileTab inherits VerticalLayout {
                                 height: 17px;
                                 y: (parent.height - self.height) / 2;
                             }
-                            file-name := Text {
+                            Text {
                                 min-width: 0px;
                                 preferred-width: 0px;
                                 horizontal-stretch: 1;
                                 text: item.name;
-                                font-size: 13px;
+                                font-size: Theme.body-size;
                                 color: Theme.ink;
                                 vertical-alignment: center;
                                 wrap: word-wrap;
@@ -197,7 +200,7 @@ export component FileTab inherits VerticalLayout {
                             width: root.kind-width;
                             text: item.is_dir ? "文件夹" : "文件";
                             horizontal-alignment: left;
-                            font-size: 12px;
+                            font-size: Theme.caption-size;
                             color: Theme.muted;
                             vertical-alignment: center;
                         }
@@ -205,7 +208,8 @@ export component FileTab inherits VerticalLayout {
                         Text {
                             width: root.size-width;
                             text: item.size_str;
-                            font-size: 12px;
+                            wrap: word-wrap;
+                            font-size: Theme.caption-size;
                             color: Theme.muted;
                             vertical-alignment: center;
                             horizontal-alignment: left;
@@ -214,8 +218,9 @@ export component FileTab inherits VerticalLayout {
                         Text {
                             width: root.time-column-width;
                             text: root.display-time(item.created_str);
+                            wrap: word-wrap;
                             horizontal-alignment: left;
-                            font-size: 12px;
+                            font-size: Theme.caption-size;
                             color: Theme.muted;
                             vertical-alignment: center;
                             line-height-factor: Theme.line-spacing;
@@ -224,8 +229,9 @@ export component FileTab inherits VerticalLayout {
                         Text {
                             width: root.time-column-width;
                             text: root.display-time(item.modified_str);
+                            wrap: word-wrap;
                             horizontal-alignment: left;
-                            font-size: 12px;
+                            font-size: Theme.caption-size;
                             color: Theme.muted;
                             vertical-alignment: center;
                             line-height-factor: Theme.line-spacing;
@@ -285,7 +291,7 @@ export component FileTab inherits VerticalLayout {
             width: parent.width;
             height: parent.height - file_header.height;
             text: App.current_serial == "未连接" ? "连接设备后即可浏览文件" : "此文件夹为空";
-            font-size: 14px;
+            font-size: Theme.text-size(14px);
             color: Theme.secondary;
             horizontal-alignment: center;
             vertical-alignment: center;
@@ -323,7 +329,7 @@ export component FileTab inherits VerticalLayout {
         Text {
             text: "共 " + App.file_items.length + " 项";
             horizontal-stretch: 0;
-            font-size: 12px;
+            font-size: Theme.caption-size;
             color: Theme.secondary;
             horizontal-alignment: right;
             vertical-alignment: center;
@@ -407,7 +413,7 @@ export component FileTab inherits VerticalLayout {
             spacing: 8px;
             Text {
                 text: "确认删除以下项目？此操作不可恢复。";
-                font-size: 13px;
+                font-size: Theme.body-size;
                 font-weight: 600;
                 color: Theme.ink;
             }

@@ -500,3 +500,67 @@ fn font_picker_scrolls_to_the_keyboard_highlight_and_accepts_mouse_selection() {
     assert_eq!(fonts.get_code_family(), "Font 09");
     assert_eq!(fonts.get_ui_family(), "");
 }
+
+#[test]
+fn font_size_steppers_adjust_and_reset_independently_at_minimum_size() {
+    use crate::{app_config, Fonts};
+    use slint::platform::Key;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.json");
+    let (ui, window) = font_settings_window(&path, vec![]);
+    let fonts = ui.global::<Fonts>();
+    let sizes = || (fonts.get_ui_size(), fonts.get_code_size());
+    let tap = |x, y| {
+        render(&window);
+        click(ui.window(), x, y, PointerEventButton::Left);
+    };
+    assert_eq!(sizes(), (13, 12));
+    tap(592., 136.);
+    assert_eq!(sizes(), (14, 12));
+    tap(512., 181.);
+    assert_eq!(sizes(), (14, 11));
+    press(&ui, Key::UpArrow.into());
+    press(&ui, Key::UpArrow.into());
+    assert_eq!(sizes(), (14, 13));
+    let saved = app_config::load_from(&path);
+    assert_eq!(saved.ui_font_size, Some(14));
+    assert_eq!(saved.code_font_size, Some(13));
+
+    tap(552., 136.);
+    assert_eq!(sizes(), (13, 13));
+    tap(552., 181.);
+    assert_eq!(sizes(), (13, 12));
+    assert_eq!(
+        app_config::load_from(&path),
+        app_config::AppConfig::default()
+    );
+}
+
+#[test]
+fn font_sizes_are_restored_and_clamped_without_losing_other_preferences() {
+    use crate::{app_config, FontRole, Fonts};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.json");
+    app_config::update_at(&path, |config| {
+        config.ui_font = Some("Courier".into());
+        config.ui_font_size = Some(i32::MAX);
+        config.code_font_size = Some(-1);
+        config.scrcpy_path = Some("saved".into());
+    });
+    let (ui, _window) = font_settings_window(&path, vec!["Courier".into()]);
+    let fonts = ui.global::<Fonts>();
+    assert_eq!(fonts.get_ui_size(), fonts.get_ui_range().maximum);
+    assert_eq!(fonts.get_code_size(), fonts.get_code_range().minimum);
+    fonts.invoke_resize(FontRole::Interface, 0);
+    fonts.invoke_resize(FontRole::Code, 1000);
+    let saved = app_config::load_from(&path);
+    assert_eq!(saved.ui_font_size, Some(fonts.get_ui_range().minimum));
+    assert_eq!(saved.code_font_size, Some(fonts.get_code_range().maximum));
+    assert_eq!(saved.ui_font.as_deref(), Some("Courier"));
+    assert_eq!(saved.scrcpy_path.as_deref(), Some("saved"));
+    std::fs::write(&path, "broken").unwrap();
+    fonts.invoke_resize(FontRole::Code, 15);
+    assert_eq!(fonts.get_code_size(), 15);
+    assert!(fonts.get_save_failed());
+    assert_eq!(std::fs::read_to_string(path).unwrap(), "broken");
+}

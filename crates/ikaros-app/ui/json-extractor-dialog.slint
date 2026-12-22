@@ -54,7 +54,7 @@ export component JsonExtractorDialog inherits Rectangle {
 
                 Text {
                     text: "JSON 键值对提取";
-                    font-size: 16px;
+                    font-size: Theme.text-size(16px);
                     font-weight: 700;
                     color: Theme.ink;
                     vertical-alignment: center;
@@ -62,7 +62,7 @@ export component JsonExtractorDialog inherits Rectangle {
 
                 Text {
                     text: "（共 " + App.json_extractor_total_count + " 项）";
-                    font-size: 13px;
+                    font-size: Theme.body-size;
                     color: Theme.secondary;
                     vertical-alignment: center;
                 }
@@ -133,7 +133,7 @@ export component JsonExtractorDialog inherits Rectangle {
                     Text {
                         width: 250px;
                         text: "键名路径 (Key Path)";
-                        font-size: 12px;
+                        font-size: Theme.caption-size;
                         font-weight: 600;
                         color: Theme.secondary;
                         vertical-alignment: center;
@@ -143,7 +143,7 @@ export component JsonExtractorDialog inherits Rectangle {
                         width: 70px;
                         text: "类型";
                         horizontal-alignment: center;
-                        font-size: 12px;
+                        font-size: Theme.caption-size;
                         font-weight: 600;
                         color: Theme.secondary;
                         vertical-alignment: center;
@@ -152,7 +152,7 @@ export component JsonExtractorDialog inherits Rectangle {
                     Text {
                         horizontal-stretch: 1;
                         text: "值 (Value)";
-                        font-size: 12px;
+                        font-size: Theme.caption-size;
                         font-weight: 600;
                         color: Theme.secondary;
                         vertical-alignment: center;
@@ -161,7 +161,7 @@ export component JsonExtractorDialog inherits Rectangle {
                     Text {
                         width: 140px;
                         text: "操作";
-                        font-size: 12px;
+                        font-size: Theme.caption-size;
                         font-weight: 600;
                         color: Theme.secondary;
                         horizontal-alignment: center;
@@ -188,7 +188,7 @@ export component JsonExtractorDialog inherits Rectangle {
 
                         Text {
                             text: App.json_extractor_total_count == 0 ? "未解析到有效键值对" : "无匹配搜索结果";
-                            font-size: 14px;
+                            font-size: Theme.text-size(14px);
                             color: Theme.muted;
                             horizontal-alignment: center;
                         }
@@ -228,7 +228,7 @@ export component JsonExtractorDialog inherits Rectangle {
                                 width: 250px;
                                 text: item.path;
                                 Tooltip { text: @markdown("\{item.path}"); }
-                                font-size: 12px;
+                                font-size: Theme.caption-size;
                                 font-weight: 600;
                                 color: root.selected_index == idx ? Theme.ink : Theme.teal;
                                 overflow: elide;
@@ -248,7 +248,7 @@ export component JsonExtractorDialog inherits Rectangle {
 
                                 Text {
                                     text: item.value_type;
-                                    font-size: 11px;
+                                    font-size: Theme.hint-size;
                                     color: item.value_type == "string" ? Theme.warning :
                                            item.value_type == "number" ? Theme.positive :
                                            item.value_type == "boolean" ? Theme.blue :
@@ -263,7 +263,7 @@ export component JsonExtractorDialog inherits Rectangle {
                                 horizontal-stretch: 1;
                                 min-width: 0px;
                                 text: item.value.replace-all("\n", " ");
-                                font-size: 12px;
+                                font-size: Theme.caption-size;
                                 color: root.selected_index == idx ? Theme.ink : Theme.secondary;
                                 overflow: elide;
                                 vertical-alignment: center;
@@ -328,7 +328,7 @@ export component JsonExtractorDialog inherits Rectangle {
 
                         Text {
                             text: "字段详情";
-                            font-size: 12px;
+                            font-size: Theme.caption-size;
                             color: Theme.muted;
                             vertical-alignment: center;
                         }
@@ -337,7 +337,7 @@ export component JsonExtractorDialog inherits Rectangle {
                             text: root.current_item.path != "" ? root.current_item.path : "未选择";
                             min-width: 0px;
                             overflow: elide;
-                            font-size: 13px;
+                            font-size: Theme.body-size;
                             font-weight: 700;
                             color: Theme.blue;
                             vertical-alignment: center;
@@ -353,7 +353,7 @@ export component JsonExtractorDialog inherits Rectangle {
 
                             Text {
                                 text: root.current_item.value_type;
-                                font-size: 10px;
+                                font-size: Theme.text-size(10px);
                                 color: Theme.secondary;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
@@ -391,7 +391,7 @@ export component JsonExtractorDialog inherits Rectangle {
                             alignment: center;
                             Text {
                                 text: "请选择上方列表中的任意行查看完整内容";
-                                font-size: 12px;
+                                font-size: Theme.caption-size;
                                 color: Theme.muted;
                                 horizontal-alignment: center;
                             }
@@ -409,14 +409,14 @@ export component JsonExtractorDialog inherits Rectangle {
                                 if key-label.preferred-width > key-label.width: Text {
                                     text: root.current_item.path;
                                     color: Theme.blue;
-                                    font-size: 12px;
+                                    font-size: Theme.caption-size;
                                     min-width: 0px;
                                     wrap: word-wrap;
                                     line-height-factor: Theme.line-spacing;
                                 }
                                 Text {
                                     text: root.current_item.formatted_value;
-                                    font-size: 12px;
+                                    font-size: Fonts.output-size;
                                     color: Theme.positive;
                                     font-family: Fonts.output-family;
                                     min-width: 0px;
@@ -437,7 +437,7 @@ export component JsonExtractorDialog inherits Rectangle {
                 Text {
                     horizontal-stretch: 1;
                     text: "点按任意行可在下方预览完整内容。";
-                    font-size: 12px;
+                    font-size: Theme.caption-size;
                     color: Theme.muted;
                     vertical-alignment: center;
                 }
