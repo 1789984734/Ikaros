@@ -11,6 +11,15 @@ export struct LogItemData {
     level_color: color,
 }
 
+component LogMessage inherits Text {
+    font-family: Fonts.output-family;
+    font-size: Fonts.output-size;
+    color: Theme.dark ? #f8f8f2 : Theme.ink;
+    vertical-alignment: center;
+    line-height-factor: Theme.line-spacing;
+    overflow: clip;
+}
+
 component LogRow inherits Rectangle {
     in property <LogItemData> entry;
     in property <bool> show-package: true;
@@ -38,11 +47,22 @@ component LogRow inherits Rectangle {
     callback copy-pretty-json(string);
     private property <string> context-field;
     private property <string> context-value;
+    // 时间和正文各预留约 12 个字宽。空间不足时让正文单独占一行。
+    private property <bool> stacked: root.wrap-lines && root.view-width <
+        Fonts.output-size * (24 + (root.show-package ? 11 : 0) + (root.show-tag ? 9 : 0));
+    private property <length> column-gap: root.stacked ? 4px : 8px;
+    private property <length> field-space: max(0px, root.view-width - 8px - Theme.scroll-gutter
+        - timestamp.width - level-cell.width);
 
     function open-menu(x: length, y: length) {
         root.context-field = "";
         root.context-value = "";
-        if root.show-package && x >= package-cell.x && x < package-cell.x + package-cell.width {
+        let on-message = root.stacked ? y >= stacked-message.y
+            : x >= message-cell.x && x < message-cell.x + message-cell.width;
+        if on-message {
+            root.context-field = "message";
+            root.context-value = root.entry.message;
+        } else if root.show-package && x >= package-cell.x && x < package-cell.x + package-cell.width {
             root.context-field = "package";
             root.context-value = root.entry.package_filter;
         } else if root.show-level && x >= level-cell.x && x < level-cell.x + level-cell.width {
@@ -51,9 +71,6 @@ component LogRow inherits Rectangle {
         } else if root.show-tag && x >= tag-cell.x && x < tag-cell.x + tag-cell.width {
             root.context-field = "tag";
             root.context-value = root.entry.tag;
-        } else if x >= message-cell.x && x < message-cell.x + message-cell.width {
-            root.context-field = "message";
-            root.context-value = root.entry.message;
         }
         menu.show({ x: x, y: y });
     }
@@ -144,35 +161,37 @@ component LogRow inherits Rectangle {
         }
     }
 
+    // 保留布局的最小宽度，ListView 据此计算关闭换行时的横向滚动范围。
     row := HorizontalLayout {
         padding-top: 4px;
-        padding-bottom: 4px;
+        padding-bottom: 4px + stacked-message.height;
         padding-left: 8px;
         padding-right: Theme.scroll-gutter;
         spacing: 0px;
 
-        Text {
-            width: max(138px, self.preferred-width + 8px);
-            text: root.entry.timestamp;
+        timestamp := Text {
+            width: max(138px, self.preferred-width + root.column-gap);
+            text: root.stacked ? root.entry.timestamp.replace-all(" ", "\n") : root.entry.timestamp;
             font-family: Fonts.output-family;
-            font-size: 11px;
+            font-size: Fonts.output-size;
             color: Theme.dark ? #6272a4 : Theme.muted;
             vertical-alignment: center;
         }
 
         package-cell := Rectangle {
-            width: root.show-package ? (root.wrap-lines
-                ? max(100px, min(200px, root.view-width * 0.24))
-                : max(180px, package-label.preferred-width)) + 8px : 0px;
+            width: !root.show-package ? 0px : root.stacked ? root.field-space * (root.show-tag ? 0.5 : 1)
+                : root.column-gap + (root.wrap-lines ? clamp(root.view-width * 0.24, 100px, 200px)
+                    : max(180px, package-label.preferred-width));
             preferred-height: root.show-package ? package-label.preferred-height : 0px;
             visible: root.show-package;
             package-label := Text {
-                width: max(0px, parent.width - 8px);
+                width: max(0px, parent.width - root.column-gap);
+                x: 0px;
                 height: self.preferred-height;
                 y: (parent.height - self.height) / 2;
                 text: root.entry.package_name;
                 font-family: Fonts.output-family;
-                font-size: 11px;
+                font-size: Fonts.output-size;
                 color: Theme.dark ? #bd93f9 : Theme.purple;
                 vertical-alignment: center;
                 wrap: root.wrap-lines ? word-wrap : no-wrap;
@@ -183,19 +202,20 @@ component LogRow inherits Rectangle {
         }
 
         level-cell := Rectangle {
-            width: root.show-level ? 28px : 0px;
-            preferred-height: root.show-level ? 18px : 0px;
+            width: root.show-level ? max(20px, Fonts.output-size + 6px) + root.column-gap : 0px;
+            preferred-height: root.show-level ? max(18px, Fonts.output-size + 6px) : 0px;
             visible: root.show-level;
             Rectangle {
-                width: 20px;
-                height: 18px;
+                width: max(0px, parent.width - root.column-gap);
+                height: parent.preferred-height;
+                x: 0px;
                 y: (parent.height - self.height) / 2;
                 border-radius: 3px;
                 background: root.entry.level_color;
                 Text {
                     text: root.entry.level;
                     font-family: Fonts.output-family;
-                    font-size: 11px;
+                    font-size: Fonts.output-size;
                     font-weight: 700;
                     color: #11121a;
                     horizontal-alignment: center;
@@ -205,18 +225,19 @@ component LogRow inherits Rectangle {
         }
 
         tag-cell := Rectangle {
-            width: root.show-tag ? (root.wrap-lines
-                ? max(80px, min(120px, root.view-width * 0.16))
-                : max(120px, tag-label.preferred-width)) + 8px : 0px;
+            width: !root.show-tag ? 0px : root.stacked ? root.field-space - package-cell.width
+                : root.column-gap + (root.wrap-lines ? clamp(root.view-width * 0.16, 80px, 120px)
+                    : max(120px, tag-label.preferred-width));
             preferred-height: root.show-tag ? tag-label.preferred-height : 0px;
             visible: root.show-tag;
             tag-label := Text {
-                width: max(0px, parent.width - 8px);
+                width: max(0px, parent.width - root.column-gap);
+                x: 0px;
                 height: self.preferred-height;
                 y: (parent.height - self.height) / 2;
                 text: root.entry.tag;
                 font-family: Fonts.output-family;
-                font-size: 11px;
+                font-size: Fonts.output-size;
                 font-weight: 600;
                 color: Theme.dark ? #8be9fd : Theme.teal;
                 vertical-alignment: center;
@@ -226,18 +247,28 @@ component LogRow inherits Rectangle {
             }
         }
 
-        message-cell := Text {
+        message-cell := LogMessage {
             min-width: root.wrap-lines ? 0px : self.preferred-width;
             horizontal-stretch: 1;
-            text: root.entry.message;
-            font-family: Fonts.output-family;
-            font-size: 11px;
-            color: Theme.dark ? #f8f8f2 : Theme.ink;
-            vertical-alignment: center;
-            line-height-factor: Theme.line-spacing;
+            text: root.stacked ? "" : root.entry.message;
             wrap: root.wrap-lines ? word-wrap : no-wrap;
-            overflow: clip;
         }
+    }
+
+    stacked-message := LogMessage {
+        x: 8px;
+        y: root.height - self.height - 4px;
+        width: max(0px, root.view-width - self.x - Theme.scroll-gutter);
+        height: root.stacked ? self.preferred-height : 0px;
+        text: root.stacked ? root.entry.message : "";
+        wrap: word-wrap;
+    }
+    if root.stacked: Rectangle {
+        y: parent.height - 1px;
+        x: stacked-message.x;
+        width: stacked-message.width;
+        height: 1px;
+        background: Theme.divider;
     }
 }
 

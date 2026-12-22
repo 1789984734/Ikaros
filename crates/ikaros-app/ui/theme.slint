@@ -4,18 +4,38 @@ export enum WindowMaterial { fallback, liquid-glass, windows-backdrop }
 
 export enum FontRole { interface, code }
 
+export struct FontSizeRange {
+    minimum: int,
+    normal: int,
+    maximum: int,
+}
+
 export global Fonts {
     in property <string> ui-family;
     in property <string> code-family;
     in property <string> default-code: "monospace";
     out property <string> output-family: code-family == "" ? default-code : code-family;
+    out property <FontSizeRange> ui-range: { minimum: 11, normal: 13, maximum: 16 };
+    out property <FontSizeRange> code-range: { minimum: 9, normal: 12, maximum: 20 };
+    in property <int> ui-size: ui-range.normal;
+    in property <int> code-size: code-range.normal;
+    out property <length> output-size: code-size * 1px;
     in property <bool> save-failed;
     pure callback search(string, string) -> [string];
     callback select(FontRole, string);
+    callback resize(FontRole, int);
 }
 
 // 绑定系统主题。无外观信息的后端沿用 Ikaros 的深色模式。
 export global Theme {
+    // 界面字号以正文为基准，标题与辅助文字保留原有的字号差。
+    out property <length> body-size: Fonts.ui-size * 1px;
+    out property <length> caption-size: text-size(12px);
+    out property <length> hint-size: text-size(11px);
+    public pure function text-size(base: length) -> length {
+        return max(9px, base + (Fonts.ui-size - Fonts.ui-range.normal) * 1px);
+    }
+
     out property <bool> dark: Palette.color-scheme != ColorScheme.light;
     out property <color> canvas: dark ? #1c1d21 : #f4f6fa;
     out property <color> surface: dark ? #292a30 : #ffffff;
@@ -83,14 +103,14 @@ export component Surface inherits Rectangle {
 
 export component Heading inherits Text {
     color: Theme.ink;
-    font-size: 15px;
+    font-size: Theme.text-size(15px);
     font-weight: 600;
     vertical-alignment: center;
 }
 
 export component Caption inherits Text {
     color: Theme.muted;
-    font-size: 12px;
+    font-size: Theme.caption-size;
     wrap: word-wrap;
     line-height-factor: Theme.line-spacing;
     vertical-alignment: center;

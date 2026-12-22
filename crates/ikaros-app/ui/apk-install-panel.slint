@@ -28,7 +28,7 @@ export component ApkInstallPanel inherits Rectangle {
             Text {
                 horizontal-stretch: 1;
                 text: App.apk_install_title;
-                font-size: 17px;
+                font-size: Theme.text-size(17px);
                 font-weight: 700;
                 color: Theme.ink;
                 vertical-alignment: center;
@@ -44,7 +44,7 @@ export component ApkInstallPanel inherits Rectangle {
         Text {
             min-height: 20px;
             text: "目标设备  " + App.apk_install_target;
-            font-size: 12px;
+            font-size: Theme.caption-size;
             color: Theme.secondary;
             vertical-alignment: center;
             wrap: word-wrap;
@@ -59,7 +59,7 @@ export component ApkInstallPanel inherits Rectangle {
                 horizontal-stretch: 1;
                 text: App.apk_install_summary;
                 min-width: 0px;
-                font-size: 12px;
+                font-size: Theme.caption-size;
                 color: Theme.secondary;
                 vertical-alignment: center;
                 wrap: word-wrap;
@@ -123,7 +123,7 @@ export component ApkInstallPanel inherits Rectangle {
                                 horizontal-stretch: 1;
                                 min-width: 0px;
                                 text: item.file_name;
-                                font-size: 13px;
+                                font-size: Theme.body-size;
                                 font-weight: 600;
                                 color: item.status == 4 ? Theme.muted : Theme.ink;
                                 vertical-alignment: center;
@@ -137,7 +137,7 @@ export component ApkInstallPanel inherits Rectangle {
                                       item.status == 1 ? "安装中" :
                                       item.status == 2 ? "成功" :
                                       item.status == 3 ? "失败" : "已取消";
-                                font-size: 12px;
+                                font-size: Theme.caption-size;
                                 font-weight: 600;
                                 color: item.status == 1 ? Theme.blue :
                                        item.status == 2 ? Theme.positive :
@@ -150,7 +150,7 @@ export component ApkInstallPanel inherits Rectangle {
                         Text {
                             min-width: 0px;
                             text: item.status == 3 && item.error != "" ? item.error : item.path;
-                            font-size: 11px;
+                            font-size: Theme.hint-size;
                             color: item.status == 3 ? Theme.danger : Theme.muted;
                             vertical-alignment: center;
                             wrap: word-wrap;

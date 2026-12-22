@@ -217,7 +217,7 @@ export component PerformanceAppPicker inherits Rectangle {
                 enabled: root.enabled;
                 single-line: true;
                 color: preview.showing-value ? transparent : root.enabled ? Theme.ink : Theme.disabled;
-                font-size: 13px;
+                font-size: Theme.body-size;
                 vertical-alignment: center;
                 selection-background-color: Theme.action;
                 selection-foreground-color: #ffffff;
@@ -427,7 +427,7 @@ export component PerformanceAppPicker inherits Rectangle {
                         if option.is_custom: Text {
                             text: option.title;
                             color: Theme.blue;
-                            font-size: 12px;
+                            font-size: Theme.caption-size;
                             font-weight: 600;
                             vertical-alignment: center;
                             horizontal-stretch: 0;
@@ -436,7 +436,7 @@ export component PerformanceAppPicker inherits Rectangle {
                         if !option.is_custom && option.subtitle != "": Text {
                             text: option.title;
                             color: Theme.ink;
-                            font-size: 13px;
+                            font-size: Theme.body-size;
                             vertical-alignment: center;
                             overflow: elide;
                             max-width: root.width * 0.42;
@@ -446,7 +446,7 @@ export component PerformanceAppPicker inherits Rectangle {
                         if !option.is_custom && option.subtitle != "": Text {
                             text: "· " + option.subtitle;
                             color: Theme.secondary;
-                            font-size: 12px;
+                            font-size: Theme.caption-size;
                             vertical-alignment: center;
                             overflow: elide;
                             min-width: 0px;
@@ -456,7 +456,7 @@ export component PerformanceAppPicker inherits Rectangle {
                         if option.is_custom: Text {
                             text: option.subtitle;
                             color: Theme.ink;
-                            font-size: 13px;
+                            font-size: Theme.body-size;
                             vertical-alignment: center;
                             overflow: elide;
                             min-width: 0px;
@@ -466,7 +466,7 @@ export component PerformanceAppPicker inherits Rectangle {
                         if !option.is_custom && option.subtitle == "": Text {
                             text: option.title;
                             color: Theme.ink;
-                            font-size: 13px;
+                            font-size: Theme.body-size;
                             vertical-alignment: center;
                             overflow: elide;
                             min-width: 0px;
@@ -476,7 +476,7 @@ export component PerformanceAppPicker inherits Rectangle {
                         if option.package == root.selected_package: Text {
                             text: "✓";
                             color: Theme.positive;
-                            font-size: 12px;
+                            font-size: Theme.caption-size;
                             font-weight: 600;
                             vertical-alignment: center;
                             horizontal-stretch: 0;
@@ -496,7 +496,7 @@ export component PerformanceAppPicker inherits Rectangle {
                 Text {
                     text: "未找到匹配的应用，可直接输入完整包名";
                     color: Theme.muted;
-                    font-size: 12px;
+                    font-size: Theme.caption-size;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
@@ -518,7 +518,7 @@ export component PerformanceAppPicker inherits Rectangle {
                         ? (root.visible_options.length == 0 ? "无匹配结果" : "匹配 " + root.visible_options.length + " 项")
                         : "共 " + root.visible_options.length + " 项";
                     color: Theme.muted;
-                    font-size: 11px;
+                    font-size: Theme.hint-size;
                     vertical-alignment: center;
                 }
 
@@ -527,7 +527,7 @@ export component PerformanceAppPicker inherits Rectangle {
                 Text {
                     text: "↑↓ 选择 · Enter 确认 · Esc 收起";
                     color: Theme.muted;
-                    font-size: 11px;
+                    font-size: Theme.hint-size;
                     vertical-alignment: center;
                     overflow: elide;
                 }

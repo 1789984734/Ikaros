@@ -1,11 +1,12 @@
 import { ListView } from "std-widgets.slint";
-import { Fonts, FontRole, Theme, Surface } from "theme.slint";
+import { Fonts, FontRole, FontSizeRange, Theme, Surface } from "theme.slint";
 import { LineEdit } from "controls.slint";
 
 component FontMenu inherits Surface {
     in property <string> current;
     in property <string> default-label;
     in property <string> default-family;
+    in property <length> preview-size;
     callback choose(string);
     callback dismiss();
     private property <[string]> results: Fonts.search(search.text, root.current);
@@ -86,7 +87,7 @@ component FontMenu inherits Surface {
                                 text: name == "" ? root.default-label : name;
                                 min-width: 0px;
                                 horizontal-stretch: 1;
-                                font-size: 13px;
+                                font-size: Theme.body-size;
                                 font-family: "sans-serif";
                                 color: Theme.ink;
                                 vertical-alignment: center;
@@ -96,10 +97,10 @@ component FontMenu inherits Surface {
                                 }
                             }
                             Text {
-                                width: 112px;
+                                width: max(112px, root.preview-size * 6.5);
                                 font-family: name == "" ? root.default-family : name;
-                                text: "中文 Aa 0123";
-                                font-size: 14px;
+                                text: "中文 Aa 12";
+                                font-size: root.preview-size;
                                 color: Theme.secondary;
                                 horizontal-alignment: right;
                                 vertical-alignment: center;
@@ -115,11 +116,86 @@ component FontMenu inherits Surface {
                 if root.results.length == 0: Text {
                     text: "未找到匹配的字体";
                     color: Theme.muted;
-                    font-size: 13px;
+                    font-size: Theme.body-size;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
             }
+        }
+    }
+}
+
+component FontSizeStepper inherits FocusScope {
+    in property <FontRole> role;
+    private property <bool> code: root.role == FontRole.code;
+    private property <FontSizeRange> limits: root.code ? Fonts.code-range : Fonts.ui-range;
+    private property <int> value: root.code ? Fonts.code-size : Fonts.ui-size;
+    width: 112px;
+    accessible-role: spinbox;
+    accessible-value: root.value;
+    accessible-value-minimum: root.limits.minimum;
+    accessible-value-maximum: root.limits.maximum;
+    accessible-value-step: 1;
+    accessible-description: "用方向键调整字号，按回车恢复默认";
+    accessible-action-increment => { root.adjust(1); }
+    accessible-action-decrement => { root.adjust(-1); }
+    accessible-action-default => { root.reset(); }
+    accessible-action-set-value(v) => {
+        if v.is-float() { Fonts.resize(root.role, round(v.to-float())); }
+    }
+
+    function adjust(step: int) {
+        let next = clamp(root.value + step, root.limits.minimum, root.limits.maximum);
+        if next != root.value { Fonts.resize(root.role, next); }
+    }
+    function reset() { Fonts.resize(root.role, root.limits.normal); }
+    key-pressed(event) => {
+        if event.text == Key.UpArrow || event.text == Key.RightArrow {
+            root.adjust(1);
+        } else if event.text == Key.DownArrow || event.text == Key.LeftArrow {
+            root.adjust(-1);
+        } else if event.text == Key.Return || event.text == Key.Space {
+            root.reset();
+        } else { return reject; }
+        return accept;
+    }
+
+    Rectangle {
+        border-radius: Theme.field-radius;
+        background: Theme.control;
+        border-width: root.has-focus ? 2px : 0px;
+        border-color: Theme.action;
+        for delta in [-1, 1]: Rectangle {
+            x: delta < 0 ? 2px : parent.width - self.width - 2px;
+            y: 2px;
+            width: 28px;
+            height: parent.height - 4px;
+            border-radius: Theme.field-radius - 2px;
+            background: tap.pressed ? Theme.pressed : tap.has-hover ? Theme.hover : transparent;
+            opacity: tap.enabled ? 1 : 0.35;
+            Rectangle { width: 12px; height: 2px; border-radius: 1px; background: Theme.ink; }
+            if delta > 0: Rectangle { width: 2px; height: 12px; border-radius: 1px; background: Theme.ink; }
+            tap := TouchArea {
+                enabled: delta < 0 ? root.value > root.limits.minimum : root.value < root.limits.maximum;
+                mouse-cursor: pointer;
+                clicked => { root.focus(); root.adjust(delta); }
+            }
+        }
+        Text {
+            width: parent.width - 60px;
+            height: 100%;
+            text: root.value + " px";
+            font-family: "sans-serif";
+            font-size: Theme.body-size;
+            font-weight: 500;
+            color: reset-tap.has-hover ? Theme.blue : Theme.ink;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+            reset-tap := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.focus(); root.reset(); }
+            }
+            Tooltip { text: @markdown("点按恢复默认字号 \{root.limits.normal} px"); }
         }
     }
 }
@@ -130,27 +206,31 @@ export component FontPicker inherits HorizontalLayout {
     private property <string> current: root.code ? Fonts.code-family : Fonts.ui-family;
     private property <string> default-label: root.code ? "默认等宽" : "系统默认";
     height: 32px;
-    spacing: 12px;
+    spacing: 10px;
 
     label := Text {
-        width: 92px;
+        width: 84px;
         text: root.code ? "日志与终端" : "应用界面";
-        font-size: 13px;
+        font-size: Theme.body-size;
         vertical-alignment: center;
         color: Theme.ink;
     }
-    Text {
+    sample := Text {
         min-width: 0px;
         horizontal-stretch: 1;
-        text: root.code ? "adb shell 0123" : "Ikaros 设备概览";
+        text: root.code ? "adb shell" : "Ikaros 设备";
         font-family: root.code ? Fonts.output-family : Fonts.ui-family;
-        font-size: 14px;
+        font-size: root.code ? Fonts.output-size : Theme.body-size;
         color: Theme.secondary;
         vertical-alignment: center;
         overflow: elide;
     }
+    FontSizeStepper {
+        role: root.role;
+        accessible-label: label.text + "字号";
+    }
     field := FocusScope {
-        width: clamp(root.width * 0.44, 230px, 320px);
+        width: clamp(root.width * 0.35, 190px, 300px);
         accessible-role: combobox;
         accessible-label: label.text;
         accessible-value: value.text;
@@ -179,7 +259,7 @@ export component FontPicker inherits HorizontalLayout {
                     text: root.current == "" ? root.default-label : root.current;
                     font-family: "sans-serif";
                     color: Theme.ink;
-                    font-size: 13px;
+                    font-size: Theme.body-size;
                     vertical-alignment: center;
                     overflow: elide;
                 }
@@ -208,6 +288,7 @@ export component FontPicker inherits HorizontalLayout {
                 current: root.current;
                 default-label: root.default-label;
                 default-family: root.code ? Fonts.default-code : "sans-serif";
+                preview-size: sample.font-size;
                 choose(name) => {
                     Fonts.select(root.role, name);
                     popup.close();

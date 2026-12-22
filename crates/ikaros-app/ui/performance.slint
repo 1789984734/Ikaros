@@ -30,20 +30,20 @@ component MetricCard inherits Surface {
         Text {
             text: root.metric.title;
             color: Theme.secondary;
-            font-size: 11px;
+            font-size: Theme.hint-size;
             wrap: word-wrap;
         }
         Text {
             text: root.metric.value;
             color: Theme.ink;
-            font-size: 18px;
+            font-size: Theme.text-size(18px);
             font-weight: 600;
             wrap: word-wrap;
         }
         Text {
             text: root.metric.detail;
             color: Theme.muted;
-            font-size: 11px;
+            font-size: Theme.hint-size;
             wrap: word-wrap;
         }
     }
@@ -75,9 +75,9 @@ component TrendChart inherits Surface {
         padding: 12px;
         spacing: 8px;
         HorizontalLayout {
-            Text { text: root.chart.title; color: Theme.secondary; font-size: 11px; }
+            Text { text: root.chart.title; color: Theme.secondary; font-size: Theme.hint-size; }
             Rectangle { }
-            Text { text: root.chart.upper_label; color: Theme.muted; font-size: 11px; }
+            Text { text: root.chart.upper_label; color: Theme.muted; font-size: Theme.hint-size; }
         }
         plot := Rectangle {
             clip: true;
@@ -101,15 +101,15 @@ component TrendChart inherits Surface {
             if root.chart.commands == "": Text {
                 text: "等待有效采样";
                 color: Theme.muted;
-                font-size: 11px;
+                font-size: Theme.hint-size;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
         }
         HorizontalLayout {
-            Text { text: "较早"; color: Theme.muted; font-size: 11px; }
+            Text { text: "较早"; color: Theme.muted; font-size: Theme.hint-size; }
             Rectangle { }
-            Text { text: "最新"; color: Theme.muted; font-size: 11px; }
+            Text { text: "最新"; color: Theme.muted; font-size: Theme.hint-size; }
         }
     }
 }
@@ -146,7 +146,7 @@ export component PerformancePanel inherits Rectangle {
                 y: (parent.height - self.height) / 2;
                 background: root.running ? Theme.positive : Theme.muted;
             }
-            Text { text: root.running ? "监控中" : "已暂停"; color: root.running ? Theme.positive : Theme.secondary; font-size: 13px; vertical-alignment: center; }
+            Text { text: root.running ? "监控中" : "已暂停"; color: root.running ? Theme.positive : Theme.secondary; font-size: Theme.body-size; vertical-alignment: center; }
             Rectangle { }
             Button { text: "导出 CSV"; glyph: @image-url("icons/export.svg"); enabled: root.can_export; clicked => { root.export_csv(); } }
             Button { primary: !root.running; text: root.running ? "暂停监控" : "开始监控"; enabled: root.has_device; clicked => { root.toggle(); } }
@@ -159,18 +159,18 @@ export component PerformancePanel inherits Rectangle {
         ScrollableText {
             text: root.has_error || !root.has_device ? root.message : root.sample_status;
             text-color: root.has_error ? Theme.warning : Theme.muted;
-            font-size: 11px;
+            font-size: Theme.hint-size;
         }
         PageScroll {
             spacing: 12px;
-            Text { text: "设备整体"; color: Theme.ink; font-size: 15px; font-weight: 600; }
+            Text { text: "设备整体"; color: Theme.ink; font-size: Theme.text-size(15px); font-weight: 600; }
             MetricGrid { metrics: root.device_metrics; }
             HorizontalLayout {
                 spacing: 10px;
                 TrendChart { chart: root.charts[0]; }
                 TrendChart { chart: root.charts[1]; }
             }
-            Text { text: root.package == "" ? "应用监控" : "应用监控 · " + root.package; color: Theme.ink; font-size: 15px; font-weight: 600; wrap: word-wrap; }
+            Text { text: root.package == "" ? "应用监控" : "应用监控 · " + root.package; color: Theme.ink; font-size: Theme.text-size(15px); font-weight: 600; wrap: word-wrap; }
             if root.package == "": Rectangle {
                 height: 70px;
                 border-radius: Theme.radius;
@@ -178,7 +178,7 @@ export component PerformancePanel inherits Rectangle {
                 Text {
                     text: "在上方选择或搜索应用包名，查看 CPU、内存和界面绘制趋势";
                     color: Theme.muted;
-                    font-size: 12px;
+                    font-size: Theme.caption-size;
                     wrap: word-wrap;
                     horizontal-alignment: center;
                     vertical-alignment: center;
@@ -186,7 +186,7 @@ export component PerformancePanel inherits Rectangle {
             }
             if root.package != "": VerticalLayout {
                 spacing: 10px;
-                Text { text: root.app_status; color: Theme.secondary; font-size: 11px; wrap: word-wrap; }
+                Text { text: root.app_status; color: Theme.secondary; font-size: Theme.hint-size; wrap: word-wrap; }
                 MetricGrid { metrics: root.app_metrics; }
                 HorizontalLayout {
                     spacing: 10px;
@@ -203,7 +203,7 @@ export component PerformancePanel inherits Rectangle {
                     min-width: 0px;
                     text: "CPU 以整机容量 100% 计，应用 CPU 和 PSS 合计主进程与以包名加冒号命名的子进程。\nUI FPS 统计每秒 HWUI 绘制帧数，静止时可为 0，不含 SurfaceView、游戏等独立渲染。";
                     color: Theme.muted;
-                    font-size: 11px;
+                    font-size: Theme.hint-size;
                     wrap: word-wrap;
                     line-height-factor: Theme.line-spacing;
                 }

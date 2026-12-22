@@ -5,7 +5,7 @@ import { ScrollView } from "std-widgets.slint";
 export component ScrollableText inherits Rectangle {
     in property <string> text;
     in property <length> height-limit: 4 * root.font-size * Theme.line-spacing;
-    in property <length> font-size: 12px;
+    in property <length> font-size: Theme.caption-size;
     in property <color> text-color: Theme.secondary;
 
     min-width: 0px;
@@ -65,7 +65,7 @@ export component StatusIndicator inherits Rectangle {
         width: root.width - self.x - Theme.scroll-inset;
         height-limit: root.height-limit - 16px;
         text: root.message;
-        font-size: 11px;
+        font-size: Theme.hint-size;
         accessible-label: "状态信息 " + root.message;
     }
 }

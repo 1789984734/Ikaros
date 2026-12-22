@@ -148,6 +148,7 @@ export component LogSearch inherits Rectangle {
         preview := FieldPreview {
             value: input.text;
             font-family: self.showing-value ? Fonts.output-family : "";
+            font-size: self.showing-value ? Fonts.output-size : Theme.body-size;
             focused: input.has-focus;
             composing: input.preedit-text != "";
             placeholder: "筛选日志，例如 package:com.example -message:timeout";
@@ -174,7 +175,7 @@ export component LogSearch inherits Rectangle {
                 text: root.query;
                 font-family: Fonts.output-family;
                 color: preview.showing-value ? transparent : Theme.ink;
-                font-size: 13px;
+                font-size: Fonts.output-size;
                 single-line: true;
                 vertical-alignment: center;
                 selection-background-color: Theme.action;
@@ -432,7 +433,7 @@ export component LogSearch inherits Rectangle {
                         query-label := Text {
                             text: item;
                             font-family: Fonts.output-family;
-                            font-size: 12px;
+                            font-size: Fonts.output-size;
                             color: Theme.ink;
                             if query-label.preferred-width > query-label.width: Tooltip { text: @markdown("\{item}"); }
                             vertical-alignment: center;
@@ -444,7 +445,7 @@ export component LogSearch inherits Rectangle {
                         if item == root.query: Text {
                             text: "✓";
                             color: Theme.positive;
-                            font-size: 12px;
+                            font-size: Theme.caption-size;
                             font-weight: 600;
                             vertical-alignment: center;
                             horizontal-stretch: 0;
@@ -486,7 +487,7 @@ export component LogSearch inherits Rectangle {
                 Text {
                     text: "暂无最近筛选记录，输入条件后会自动记录";
                     color: Theme.muted;
-                    font-size: 12px;
+                    font-size: Theme.caption-size;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
@@ -506,7 +507,7 @@ export component LogSearch inherits Rectangle {
                 Text {
                     text: root.history.length > 0 ? "最近筛选 · 共 " + root.history.length + " 项" : "最近筛选";
                     color: Theme.muted;
-                    font-size: 11px;
+                    font-size: Theme.hint-size;
                     vertical-alignment: center;
                 }
 
@@ -515,7 +516,7 @@ export component LogSearch inherits Rectangle {
                 Text {
                     text: "↑↓ 选择 · Enter 应用 · 输入触发补全 · Esc 收起";
                     color: Theme.muted;
-                    font-size: 11px;
+                    font-size: Theme.hint-size;
                     vertical-alignment: center;
                     overflow: elide;
                 }
@@ -536,7 +537,7 @@ export component LogSearch inherits Rectangle {
                     Text {
                         text: "清空";
                         color: clear-history-touch.has-hover ? Theme.danger : Theme.secondary;
-                        font-size: 11px;
+                        font-size: Theme.hint-size;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
@@ -580,16 +581,16 @@ export component LogSearch inherits Rectangle {
                     padding-right: 10px;
                     spacing: 14px;
                     Text {
-                        width: 100px;
+                        width: max(100px, Fonts.output-size * 8);
                         text: choice.prefix;
                         font-family: Fonts.output-family;
-                        font-size: 13px;
+                        font-size: Fonts.output-size;
                         color: Theme.purple;
                         vertical-alignment: center;
                     }
                     Text {
                         text: choice.description;
-                        font-size: 12px;
+                        font-size: Theme.caption-size;
                         color: Theme.secondary;
                         vertical-alignment: center;
                         horizontal-stretch: 1;
@@ -604,7 +605,7 @@ export component LogSearch inherits Rectangle {
                 height: 26px;
                 text: "↑ ↓ 选择    Enter / Tab 补全    Esc 收起";
                 color: Theme.muted;
-                font-size: 11px;
+                font-size: Theme.hint-size;
                 vertical-alignment: center;
                 horizontal-alignment: center;
             }

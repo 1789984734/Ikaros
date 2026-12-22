@@ -54,9 +54,9 @@ export component AppsTab inherits VerticalLayout {
                     padding-right: 18px;
                     spacing: 12px;
                     Rectangle { width: 32px; }
-                    Text { min-width: 0px; preferred-width: 0px; horizontal-stretch: 29; text: "应用名"; font-size: 12px; font-weight: 600; color: Theme.secondary; vertical-alignment: center; }
-                    Text { min-width: 0px; preferred-width: 0px; horizontal-stretch: 41; text: "包名"; font-size: 12px; font-weight: 600; color: Theme.secondary; vertical-alignment: center; }
-                    Text { min-width: 0px; preferred-width: 0px; horizontal-stretch: 30; text: "版本（版本号）"; font-size: 12px; font-weight: 600; color: Theme.secondary; vertical-alignment: center; }
+                    Text { min-width: 0px; preferred-width: 0px; horizontal-stretch: 29; text: "应用名"; font-size: Theme.caption-size; font-weight: 600; color: Theme.secondary; vertical-alignment: center; }
+                    Text { min-width: 0px; preferred-width: 0px; horizontal-stretch: 41; text: "包名"; font-size: Theme.caption-size; font-weight: 600; color: Theme.secondary; vertical-alignment: center; }
+                    Text { min-width: 0px; preferred-width: 0px; horizontal-stretch: 30; text: "版本（版本号）"; font-size: Theme.caption-size; font-weight: 600; color: Theme.secondary; vertical-alignment: center; }
                 }
             }
 
@@ -99,7 +99,7 @@ export component AppsTab inherits VerticalLayout {
                             preferred-width: 0px;
                             horizontal-stretch: 29;
                             text: app.app_name;
-                            font-size: 13px;
+                            font-size: Theme.body-size;
                             font-weight: 600;
                             color: Theme.ink;
                             vertical-alignment: center;
@@ -112,7 +112,7 @@ export component AppsTab inherits VerticalLayout {
                             preferred-width: 0px;
                             horizontal-stretch: 41;
                             text: app.package_name;
-                            font-size: 12px;
+                            font-size: Theme.caption-size;
                             wrap: word-wrap;
                             line-height-factor: Theme.line-spacing;
                             overflow: clip;
@@ -126,7 +126,7 @@ export component AppsTab inherits VerticalLayout {
                             line-height-factor: Theme.line-spacing;
                             overflow: clip;
                             idle_color: Theme.secondary;
-                            font-size: 12px;
+                            font-size: Theme.caption-size;
                             min-width: 0px;
                             preferred-width: 0px;
                             horizontal-stretch: 30;
@@ -172,7 +172,7 @@ export component AppsTab inherits VerticalLayout {
             height: parent.height - self.y;
             text: App.current_serial == "未连接" ? "连接设备后即可浏览应用"
                 : App.app_search_query != "" ? "没有匹配的应用，试试其他应用名或包名" : "暂无应用";
-            font-size: 13px;
+            font-size: Theme.body-size;
             color: Theme.secondary;
             horizontal-alignment: center;
             vertical-alignment: center;

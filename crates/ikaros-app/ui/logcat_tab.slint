@@ -26,7 +26,9 @@ export component LogcatTab inherits Rectangle {
                 clicked => { App.clear_logcat_view(); }
             }
             Button {
-                text: "导出筛选结果";
+                text: root.width < 40 * Theme.body-size ? "导出" : "导出筛选结果";
+                accessible-label: "导出筛选结果";
+                Tooltip { text: @markdown("导出筛选结果"); }
                 glyph: @image-url("icons/export.svg");
                 clicked => { App.export_filtered_logs(); }
             }
@@ -88,7 +90,7 @@ export component LogcatTab inherits Rectangle {
             Text {
                 text: App.follow_latest_logs ? "正在跟随最新日志"
                     : App.log_updates_pending ? "阅读已锁定 · 有新日志" : "当前阅读位置已锁定";
-                font-size: 12px;
+                font-size: Theme.caption-size;
                 horizontal-stretch: 0;
                 color: App.follow_latest_logs ? Theme.positive : Theme.secondary;
                 vertical-alignment: center;
@@ -98,7 +100,7 @@ export component LogcatTab inherits Rectangle {
                 text: App.log_selection_count > 0
                     ? "已选中 " + App.log_selection_count + " 条 · Ctrl/⌘+C 复制"
                     : "拖选 / Shift 连选 / Ctrl 或 ⌘ 多选";
-                font-size: 11px;
+                font-size: Theme.hint-size;
                 color: Theme.secondary;
                 vertical-alignment: center;
                 min-width: 0px;

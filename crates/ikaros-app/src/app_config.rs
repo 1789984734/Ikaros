@@ -17,6 +17,11 @@ pub struct AppConfig {
     pub ui_font: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code_font: Option<String>,
+    /// Slint 逻辑像素。未指定时使用对应区域的默认字号。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ui_font_size: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code_font_size: Option<i32>,
     /// 外部 scrcpy 本体所在目录（持久化，重启后恢复）
     #[serde(default)]
     pub scrcpy_path: Option<String>,
@@ -147,6 +152,8 @@ mod tests {
         let config = AppConfig {
             ui_font: Some("苹方-简".into()),
             code_font: Some("Cascadia Mono".into()),
+            ui_font_size: Some(15),
+            code_font_size: Some(17),
             scrcpy_path: Some("/Applications/scrcpy".into()),
             scrcpy_extra_args: "--turn-screen-off '--record=/tmp/a b.mp4'".into(),
             scrcpy_devices: BTreeMap::from([(

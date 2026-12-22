@@ -41,6 +41,7 @@ export component AppWindow inherits Window {
     };
     title: "Ikaros";
     default-font-family: Fonts.ui-family;
+    default-font-size: Theme.body-size;
     preferred-width: 1120px;
     preferred-height: 740px;
     min-width: 850px;
@@ -72,7 +73,7 @@ export component AppWindow inherits Window {
             Text {
                 text: Navigation.titles[App.active_tab];
                 color: Theme.ink;
-                font-size: 24px;
+                font-size: Theme.text-size(24px);
                 font-weight: 700;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
@@ -96,7 +97,7 @@ export component AppWindow inherits Window {
                     Text {
                         text: App.current_serial == "未连接" ? "未连接设备"
                             : App.device_list[App.selected_device_index].label;
-                        font-size: 13px;
+                        font-size: Theme.body-size;
                         font-weight: 500;
                         max-lines: 2;
                         wrap: word-wrap;
@@ -186,14 +187,14 @@ export component AppWindow inherits Window {
                 }
                 Text {
                     text: App.current_serial != "未连接" ? "松开以安装 APK 或 APKM" : "未检测到设备";
-                    font-size: 21px;
+                    font-size: Theme.text-size(21px);
                     font-weight: 700;
                     color: Theme.ink;
                     horizontal-alignment: center;
                 }
                 Text {
                     text: App.current_serial != "未连接" ? App.device_model + " · " + App.current_serial : "请先连接并选择一台 Android 设备";
-                    font-size: 14px;
+                    font-size: Theme.text-size(14px);
                     color: Theme.secondary;
                     horizontal-alignment: center;
                     wrap: word-wrap;

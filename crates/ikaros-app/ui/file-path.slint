@@ -90,7 +90,7 @@ export component FilePathBar inherits Rectangle {
                 enabled: root.enabled;
                 single-line: true;
                 color: preview.showing-value ? transparent : Theme.ink;
-                font-size: 13px;
+                font-size: Theme.body-size;
                 vertical-alignment: center;
                 selection-background-color: Theme.action;
                 selection-foreground-color: #ffffff;
@@ -157,7 +157,7 @@ export component FilePathBar inherits Rectangle {
         Text {
             text: "前往";
             color: root.enabled ? Theme.blue : Theme.muted;
-            font-size: 12px;
+            font-size: Theme.caption-size;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
@@ -194,7 +194,7 @@ export component FilePathBar inherits Rectangle {
                     text: choice;
                     Tooltip { text: @markdown("\{choice}"); }
                     color: Theme.ink;
-                    font-size: 13px;
+                    font-size: Theme.body-size;
                     horizontal-alignment: left;
                     vertical-alignment: center;
                     overflow: elide;
@@ -208,7 +208,7 @@ export component FilePathBar inherits Rectangle {
                 height: 26px;
                 text: "↑↓ 选择 · Tab 补全 · Enter 进入 · Esc 收起";
                 color: Theme.muted;
-                font-size: 11px;
+                font-size: Theme.hint-size;
                 vertical-alignment: center;
                 horizontal-alignment: center;
                 overflow: elide;

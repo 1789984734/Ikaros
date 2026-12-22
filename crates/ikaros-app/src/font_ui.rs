@@ -2,7 +2,10 @@
 use crate::{app_config, AppWindow, FontRole, Fonts};
 use slint::fontique_011::{fontique::GenericFamily, shared_collection};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
-use std::{path::PathBuf, rc::Rc};
+use std::{
+    path::{Path, PathBuf},
+    rc::Rc,
+};
 
 pub fn bind(ui: &AppWindow, config: &app_config::AppConfig) {
     let mut collection = shared_collection();
@@ -66,11 +69,14 @@ pub(super) fn bind_preferences(
     };
     fonts.set_ui_family(restore(&config.ui_font));
     fonts.set_code_family(restore(&config.code_font));
+    apply_size(&fonts, FontRole::Interface, config.ui_font_size);
+    apply_size(&fonts, FontRole::Code, config.code_font_size);
     fonts.on_search(move |query, current| {
         ModelRc::from(Rc::new(VecModel::from(search(&families, &query, &current))))
     });
 
     let weak = ui.as_weak();
+    let family_path = path.clone();
     fonts.on_select(move |role, family| {
         let Some(ui) = weak.upgrade() else { return };
         let fonts = ui.global::<Fonts>();
@@ -79,19 +85,49 @@ pub(super) fn bind_preferences(
             FontRole::Interface => fonts.set_ui_family(family),
             FontRole::Code => fonts.set_code_family(family),
         }
-        let Some(path) = path.as_deref() else {
-            fonts.set_save_failed(true);
-            return;
-        };
-        let result = app_config::try_update_at(path, |config| match role {
+        save(&fonts, family_path.as_deref(), |config| match role {
             FontRole::Interface => config.ui_font = saved,
             FontRole::Code => config.code_font = saved,
         });
-        fonts.set_save_failed(result.is_err());
-        if let Err(error) = result {
-            tracing::warn!("保存字体配置失败: {error}");
-        }
     });
+
+    let weak = ui.as_weak();
+    fonts.on_resize(move |role, size| {
+        let Some(ui) = weak.upgrade() else { return };
+        let fonts = ui.global::<Fonts>();
+        let saved = apply_size(&fonts, role, Some(size));
+        save(&fonts, path.as_deref(), |config| match role {
+            FontRole::Interface => config.ui_font_size = saved,
+            FontRole::Code => config.code_font_size = saved,
+        });
+    });
+}
+
+fn apply_size(fonts: &Fonts<'_>, role: FontRole, size: Option<i32>) -> Option<i32> {
+    let range = match role {
+        FontRole::Interface => fonts.get_ui_range(),
+        FontRole::Code => fonts.get_code_range(),
+    };
+    let size = size
+        .unwrap_or(range.normal)
+        .clamp(range.minimum, range.maximum);
+    match role {
+        FontRole::Interface => fonts.set_ui_size(size),
+        FontRole::Code => fonts.set_code_size(size),
+    }
+    (size != range.normal).then_some(size)
+}
+
+fn save(fonts: &Fonts<'_>, path: Option<&Path>, change: impl FnOnce(&mut app_config::AppConfig)) {
+    let Some(path) = path else {
+        fonts.set_save_failed(true);
+        return;
+    };
+    let result = app_config::try_update_at(path, change);
+    fonts.set_save_failed(result.is_err());
+    if let Err(error) = result {
+        tracing::warn!("保存字体配置失败: {error}");
+    }
 }
 
 #[cfg(test)]
