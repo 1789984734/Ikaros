@@ -22,6 +22,13 @@ pub struct AppConfig {
     pub ui_font_size: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code_font_size: Option<i32>,
+    /// 原生材质不可用时保留用户的选择。强度以百分比存储。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glass_enabled: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glass_transparency: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glass_blur: Option<i32>,
     /// 外部 scrcpy 本体所在目录（持久化，重启后恢复）
     #[serde(default)]
     pub scrcpy_path: Option<String>,
@@ -154,6 +161,9 @@ mod tests {
             code_font: Some("Cascadia Mono".into()),
             ui_font_size: Some(15),
             code_font_size: Some(17),
+            glass_enabled: Some(false),
+            glass_transparency: Some(25),
+            glass_blur: Some(90),
             scrcpy_path: Some("/Applications/scrcpy".into()),
             scrcpy_extra_args: "--turn-screen-off '--record=/tmp/a b.mp4'".into(),
             scrcpy_devices: BTreeMap::from([(

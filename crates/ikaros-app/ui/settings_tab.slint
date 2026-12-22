@@ -1,11 +1,16 @@
+import { Slider, Switch } from "std-widgets.slint";
 import { App } from "app_state.slint";
 import { Button, LineEdit } from "controls.slint";
 import { FontPicker } from "font-picker.slint";
-import { Fonts, FontRole, Theme, PageScroll, Surface, Heading, Caption } from "theme.slint";
+import { Fonts, FontRole, Glass, WindowMaterial, Theme, PageScroll, Surface, Heading, Caption } from "theme.slint";
 
 component PreferencesGroup inherits Surface {
     in property <string> title;
     in property <image> glyph;
+    in property <bool> show-switch;
+    in property <string> status;
+    in-out property <bool> checked;
+    callback toggled();
     height: content.preferred-height;
 
     content := VerticalLayout {
@@ -20,9 +25,47 @@ component PreferencesGroup inherits Surface {
                 source: root.glyph;
                 colorize: Theme.blue;
             }
-            Heading { text: root.title; }
+            Heading { text: root.title; horizontal-stretch: 1; }
+            if root.show-switch: Switch {
+                accessible-label: root.title;
+                checked <=> root.checked;
+                toggled => { root.toggled(); }
+            }
+            if root.status != "": Caption { text: root.status; }
         }
         @children
+    }
+}
+
+component GlassSlider inherits HorizontalLayout {
+    in property <string> label;
+    in-out property <float> value;
+    height: 32px;
+    spacing: 12px;
+    Text {
+        width: 84px;
+        text: root.label;
+        color: Glass.active ? Theme.ink : Theme.disabled;
+        font-size: Theme.body-size;
+        vertical-alignment: center;
+    }
+    Slider {
+        accessible-label: root.label;
+        enabled: Glass.active;
+        minimum: 0;
+        maximum: 100;
+        step: 1;
+        value <=> root.value;
+        changed(_) => { Glass.preview(); }
+        released(_) => { Glass.save(); }
+    }
+    Text {
+        width: 56px;
+        text: round(root.value) + "%";
+        color: Glass.active ? Theme.secondary : Theme.disabled;
+        font-size: Theme.body-size;
+        horizontal-alignment: right;
+        vertical-alignment: center;
     }
 }
 
@@ -34,6 +77,47 @@ export component SettingsTab inherits PageScroll {
         FontPicker { role: FontRole.code; }
         if Fonts.save-failed: Caption {
             text: "字体已应用，但无法保存。请检查配置文件和目录权限。";
+            color: Theme.danger;
+        }
+    }
+
+    PreferencesGroup {
+        title: "玻璃效果";
+        glyph: @image-url("icons/glass.svg");
+        show-switch: Glass.available;
+        status: Glass.available ? "" : "不可用";
+        checked <=> Glass.enabled;
+        toggled => {
+            Glass.refresh-backdrop();
+            Glass.save();
+        }
+        GlassSlider { label: "透明度"; value <=> Glass.transparency; }
+        GlassSlider { label: "模糊程度"; value <=> Glass.blur; }
+        HorizontalLayout {
+            spacing: 12px;
+            Caption {
+                min-width: 0px;
+                horizontal-stretch: 1;
+                text: !Glass.available ? "当前系统、渲染器或辅助功能设置不支持玻璃效果。"
+                    : !Glass.enabled ? "已使用不透明背景。重新开启后会恢复上次的调节值。"
+                    : Glass.material == WindowMaterial.windows-backdrop
+                        ? "滑块调节磨砂层强度，模糊半径由 Windows 决定。"
+                        : "调高模糊程度可柔化背景，调到 0% 仍保留系统玻璃的基础模糊。";
+            }
+            Button {
+                text: "恢复默认";
+                accessible-label: "恢复默认透明度和模糊程度";
+                enabled: Glass.active && (Glass.save-failed || round(Glass.transparency) != Glass.default-transparency
+                    || round(Glass.blur) != Glass.default-blur);
+                clicked => {
+                    Glass.transparency = Glass.default-transparency;
+                    Glass.blur = Glass.default-blur;
+                    Glass.save();
+                }
+            }
+        }
+        if Glass.save-failed: Caption {
+            text: "玻璃设置已应用，但无法保存。请检查配置文件和目录权限。";
             color: Theme.danger;
         }
     }

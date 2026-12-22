@@ -16,10 +16,24 @@ export struct GlassFrame {
 
 export global Glass {
     in property <WindowMaterial> material: WindowMaterial.fallback;
-    out property <bool> active: material != WindowMaterial.fallback;
-    out property <bool> appkit: material == WindowMaterial.liquid-glass;
-    out property <bool> windows: material == WindowMaterial.windows-backdrop;
-    out property <color> tint: Theme.dark ? #101a2485 : #f4f7fc74;
+    in-out property <bool> enabled: true;
+    out property <int> default-transparency: 50;
+    out property <int> default-blur: 75;
+    in-out property <float> transparency: default-transparency;
+    in-out property <float> blur: default-blur;
+    in property <bool> save-failed;
+    out property <bool> available: material != WindowMaterial.fallback;
+    out property <bool> active: available && enabled;
+    out property <bool> appkit: active && material == WindowMaterial.liquid-glass;
+    out property <bool> windows: active && material == WindowMaterial.windows-backdrop;
+    out property <float> transmission: round(transparency) / 100;
+    out property <float> frost: round(blur) / 100;
+    out property <color> tint: Theme.dark
+        ? #101a24.with-alpha(min(1, (1 - transmission) * 1.04))
+        : #f4f7fc.with-alpha((1 - transmission) * 0.91);
+    callback preview();
+    callback save();
+    callback refresh-backdrop();
     callback track(GlassFrame) -> [GlassFrame];
     callback invalidate();
 }
@@ -152,11 +166,14 @@ export global Theme {
         ? @linear-gradient(145deg, #233751 0%, #1c202a 32%, #191a20 68%, #26253a 100%)
         : @linear-gradient(145deg, #c2ddfd 0%, #f2f6fd 38%, #f6f7fb 72%, #e8ebfa 100%);
     out property <color> glass: dark ? #656e866e : #ffffff95;
-    // DWM 控制 Acrylic 的模糊半径。模糊后的底色最多透过三分之一，
-    // 避免其他窗口的大块明暗分界穿过文字，同时给上层控件保留色彩。
+    // DWM 负责模糊。透明度改变彩色底层的透光量，磨砂层在上方压低色差和明暗反差。
+    private property <float> tint-alpha: 1 - Glass.transmission;
     out property <brush> window-tint: dark
-        ? @linear-gradient(145deg, #263746bc 0%, #1e3039af 55%, #312f3db4 100%)
-        : @linear-gradient(145deg, #c9dff1b8 0%, #e0eaf0ac 55%, #e2e3eeb3 100%);
+        ? @linear-gradient(145deg, #34445e.with-alpha(tint-alpha) 0%, #1e3039.with-alpha(tint-alpha) 55%, #4c2e43.with-alpha(tint-alpha) 100%)
+        : @linear-gradient(145deg, #a4cef3.with-alpha(tint-alpha) 0%, #e0eaf0.with-alpha(tint-alpha) 55%, #e5d9eb.with-alpha(tint-alpha) 100%);
+    out property <brush> window-frost: dark
+        ? @linear-gradient(145deg, #1e3039.with-alpha(0.63 * Glass.frost) 0%, #1e3039.with-alpha(0.50 * Glass.frost) 55%, #1e3039.with-alpha(0.55 * Glass.frost) 100%)
+        : @linear-gradient(145deg, #e0eaf0.with-alpha(0.59 * Glass.frost) 0%, #e0eaf0.with-alpha(0.47 * Glass.frost) 55%, #e0eaf0.with-alpha(0.54 * Glass.frost) 100%);
     out property <brush> panel-tint: dark
         ? @linear-gradient(180deg, #ecfbff3d 0%, #ddf4ff24 2%, #d3eaff1e 60%, #dceaff1c 98%, #ebfbff38 100%)
         : @linear-gradient(180deg, #ffffffbd 0%, #ffffff7a 2%, #ffffff58 60%, #f7fcff64 98%, #ffffffa8 100%);

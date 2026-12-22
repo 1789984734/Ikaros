@@ -1,7 +1,7 @@
 //! DWM 在整个客户区合成一份系统材质。Slint 的窗口、卡片、控件和浮层
 //! 使用同一透明表面，滚动或调整布局时无需重新设置 DWM 属性。
 
-use crate::{AppWindow, WindowMaterial};
+use crate::{AppWindow, Glass, WindowMaterial};
 use i_slint_backend_winit::winit::{
     event::WindowEvent,
     window::{Theme, Window},
@@ -13,8 +13,9 @@ use windows_sys::Win32::{
     Foundation::HWND,
     Graphics::Dwm::{
         DwmExtendFrameIntoClientArea, DwmSetWindowAttribute, DWMSBT_AUTO, DWMSBT_MAINWINDOW,
-        DWMSBT_TRANSIENTWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE,
-        DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DEFAULT, DWMWCP_ROUND, DWMWINDOWATTRIBUTE,
+        DWMSBT_NONE, DWMSBT_TRANSIENTWINDOW, DWMWA_SYSTEMBACKDROP_TYPE,
+        DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DEFAULT,
+        DWMWCP_ROUND, DWMWINDOWATTRIBUTE,
     },
     UI::{
         Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW},
@@ -35,6 +36,12 @@ pub fn bind(app: &AppWindow, mut on_event: impl FnMut(&WindowEvent) + 'static) {
         })
         .is_ok();
 
+    if gpu {
+        let ui = app.as_weak();
+        app.global::<Glass>()
+            .on_refresh_backdrop(move || refresh(&ui));
+    }
+
     // winit 只保留一个窗口事件过滤器，所有拖放事件仍转交给安装处理器。
     let ui = app.as_weak();
     app.window().on_winit_window_event(move |_, event| {
@@ -53,18 +60,19 @@ pub fn bind(app: &AppWindow, mut on_event: impl FnMut(&WindowEvent) + 'static) {
 
 fn refresh(ui: &slint::Weak<AppWindow>) {
     let Some(app) = ui.upgrade() else { return };
-    let enabled = app
+    let enabled = app.global::<Glass>().get_enabled();
+    let available = app
         .window()
-        .with_winit_window(apply_backdrop)
+        .with_winit_window(|window| apply_backdrop(window, enabled))
         .unwrap_or(false);
-    app.set_material(if enabled {
+    app.set_material(if available {
         WindowMaterial::WindowsBackdrop
     } else {
         WindowMaterial::Fallback
     });
 }
 
-fn apply_backdrop(window: &Window) -> bool {
+fn apply_backdrop(window: &Window, enabled: bool) -> bool {
     let Ok(handle) = window.window_handle() else {
         return false;
     };
@@ -77,11 +85,18 @@ fn apply_backdrop(window: &Window) -> bool {
 
     // 前台使用 Desktop Acrylic，失焦或 Acrylic 不可用时使用 Mica。
     // 旧版系统不支持 SYSTEMBACKDROP_TYPE，只有 DWM 设置成功才露出底层。
-    let enabled = !high_contrast()
-        && ((window.has_focus()
-            && set_attribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_TRANSIENTWINDOW))
-            || set_attribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_MAINWINDOW));
-    if enabled && extend_frame(hwnd, -1) {
+    let contrast = high_contrast();
+    if !enabled || contrast {
+        let supported = set_attribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_NONE);
+        set_attribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DEFAULT);
+        extend_frame(hwnd, 0);
+        // 用户关闭只停用 DWM，保留系统能力以便原地重新开启。
+        return supported && !contrast;
+    }
+    let applied = (window.has_focus()
+        && set_attribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_TRANSIENTWINDOW))
+        || set_attribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_MAINWINDOW);
+    if applied && extend_frame(hwnd, -1) {
         // 圆角由系统按窗口状态决定，最大化、贴靠时不绘制额外的透明边角。
         set_attribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
         return true;

@@ -27,7 +27,10 @@ struct Region {
 }
 
 struct Layers {
+    background: Retained<NSView>,
     backdrop: Retained<NSGlassEffectView>,
+    blur: Retained<NSVisualEffectView>,
+    transmission: Option<f32>,
     tint: Color,
     modal: bool,
     groups: [Group; 6],
@@ -75,6 +78,7 @@ impl Scene {
         let parent = unsafe { view.superview() }?;
         let background = NSView::initWithFrame(NSView::alloc(view.mtm()), view.frame());
         background.setAutoresizingMask(flexible());
+        background.setHidden(true);
         let backdrop = NSGlassEffectView::initWithFrame(
             NSGlassEffectView::alloc(view.mtm()),
             background.bounds(),
@@ -83,7 +87,7 @@ impl Scene {
         backdrop.setCornerRadius(24.0);
         backdrop.setAutoresizingMask(flexible());
         background.addSubview(&backdrop);
-        add_window_blur(&background);
+        let blur = add_window_blur(&background);
         let groups = [
             GlassKind::Chrome,
             GlassKind::Fixed,
@@ -94,16 +98,16 @@ impl Scene {
         ]
         .map(|kind| Group::new(&background, kind));
         window.setOpaque(false);
-        // 失焦时 AppKit 会降低玻璃的染色强度，保留半透明系统底色以保证文字对比度。
-        let base = NSColor::windowBackgroundColor().colorWithAlphaComponent(0.50);
-        window.setBackgroundColor(Some(&base));
         parent.addSubview_positioned_relativeTo(
             &background,
             NSWindowOrderingMode::Below,
             Some(view),
         );
         self.layers = Some(Layers {
+            background,
             backdrop,
+            blur,
+            transmission: None,
             tint: Color::default(),
             modal: false,
             groups,
@@ -113,11 +117,11 @@ impl Scene {
         Some(())
     }
 
-    pub fn sync(&mut self, tint: Color, modal: bool) {
+    pub fn sync(&mut self, glass: &Glass<'_>, modal: bool) {
         let Some(layers) = self.layers.as_mut() else {
             return;
         };
-        apply_tint(&layers.backdrop, &mut layers.tint, tint);
+        layers.apply_settings(glass);
         if layers.modal != modal {
             for group in &layers.groups {
                 if !matches!(group.kind, GlassKind::Overlay | GlassKind::OverlayControl) {
@@ -156,8 +160,36 @@ impl Scene {
     }
 }
 
+impl Layers {
+    fn apply_settings(&mut self, glass: &Glass<'_>) {
+        let active = glass.get_appkit();
+        if self.background.isHidden() == active {
+            self.background.setHidden(!active);
+        }
+        if !active {
+            return;
+        }
+        let transmission = glass.get_transmission();
+        if self.transmission != Some(transmission) {
+            // 失焦时 AppKit 会减弱染色，同步改变窗口底色以保持对比度。
+            if let Some(window) = self.background.window() {
+                let base = NSColor::windowBackgroundColor()
+                    .colorWithAlphaComponent(1.0 - f64::from(transmission));
+                window.setBackgroundColor(Some(&base));
+                self.transmission = Some(transmission);
+            }
+        }
+        apply_tint(&self.backdrop, &mut self.tint, glass.get_tint());
+        let strength = f64::from(glass.get_frost());
+        if self.blur.alphaValue() != strength {
+            self.blur.setAlphaValue(strength);
+            self.blur.setHidden(strength == 0.);
+        }
+    }
+}
+
 // 只模糊整窗玻璃的输出。后加入的 Clear 玻璃和 Metal 前景保留折射亮边与清晰文字。
-fn add_window_blur(background: &NSView) {
+fn add_window_blur(background: &NSView) -> Retained<NSVisualEffectView> {
     let blur = NSVisualEffectView::initWithFrame(
         NSVisualEffectView::alloc(background.mtm()),
         background.bounds(),
@@ -166,8 +198,8 @@ fn add_window_blur(background: &NSView) {
     blur.setBlendingMode(NSVisualEffectBlendingMode::WithinWindow);
     blur.setMaterial(NSVisualEffectMaterial::Sidebar);
     blur.setState(NSVisualEffectState::Active);
-    blur.setAlphaValue(0.75);
     background.addSubview(&blur);
+    blur
 }
 
 fn flexible() -> Resize {

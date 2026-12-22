@@ -20,6 +20,7 @@ mod app_config;
 mod device_ui_tests;
 mod file_ui;
 mod font_ui;
+mod glass_ui;
 mod log_filter;
 mod log_json;
 mod log_json_ui;
@@ -215,10 +216,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "windows")]
     windows_backdrop::bind(&app, apk_drag::handler(&app, intent_tx.clone()));
     let app_weak = app.as_weak();
-    // 启动时恢复应用字体和外部 scrcpy 路径。
-    {
+    // 在首帧前恢复外观和外部 scrcpy 路径。
+    let flush_glass = {
         let config = app_config::load();
         font_ui::bind(&app, &config);
+        let flush = glass_ui::bind(&app, &config, app_config::config_file_path());
         let scrcpy_path = config
             .scrcpy_path
             .filter(|p| !p.trim().is_empty() && Path::new(p).exists())
@@ -226,7 +228,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let Some(path) = scrcpy_path {
             app.global::<App>().set_scrcpy_path(path.into());
         }
-    }
+        flush
+    };
     performance_ui::bind(&app, intent_tx.clone());
     file_ui::bind(&app, intent_tx.clone());
     log_search_ui::bind(&app, intent_tx.clone());
@@ -280,7 +283,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _ = intent_tx.send(AppIntent::RefreshDevices);
 
     // 9. 启动 Slint 主事件循环
-    app.run()?;
+    let result = app.run();
+    flush_glass();
+    result?;
 
     Ok(())
 }

@@ -5,6 +5,8 @@ use slint::platform::{Platform, PlatformError, PointerEventButton, WindowAdapter
 use slint::{ComponentHandle, LogicalPosition, ModelRc, Rgb8Pixel, VecModel};
 use std::{cell::Cell, cell::RefCell, rc::Rc};
 
+mod glass;
+
 struct TestPlatform(Rc<MinimalSoftwareWindow>);
 
 impl Platform for TestPlatform {
