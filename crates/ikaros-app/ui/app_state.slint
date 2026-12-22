@@ -25,6 +25,7 @@ export global App {
     in property <bool> device_identifiers_available;
     in property <string> device_identifiers_text;
     in property <string> device_build_number: "未知";
+    pure callback build-number-suffix(string, int) -> string;
     in property <bool> is_busy: false;
     in property <string> status_message: "就绪";
     in property <string> shell_output: "";

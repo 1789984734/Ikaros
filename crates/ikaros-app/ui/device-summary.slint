@@ -14,7 +14,7 @@ component QuickAction inherits Button {
     accessible-label: root.label;
     VerticalLayout {
         alignment: center;
-        spacing: 7px;
+        spacing: 5px;
         Rectangle {
             width: 44px;
             height: 44px;
@@ -36,6 +36,9 @@ component QuickAction inherits Button {
             color: root.enabled ? Theme.ink : Theme.disabled;
             font-size: Theme.caption-size;
             font-weight: 500;
+            // 中英文混排时为 g 等字母的下伸部留出空间。
+            height: self.preferred-height + 4px;
+            vertical-alignment: center;
             horizontal-alignment: center;
         }
     }
@@ -163,12 +166,60 @@ export component DeviceSummary inherits Surface {
     }
 }
 
+component BuildNumberPart inherits Text {
+    font-weight: 500;
+    font-size: Theme.body-size;
+    line-height-factor: Theme.line-spacing;
+    vertical-alignment: center;
+    accessible-role: none;
+}
+
+component BuildNumber inherits Rectangle {
+    in property <string> value;
+    in property <brush> foreground;
+    private property <bool> shortened: prefix.preferred-width > self.width;
+    private property <length> average-width: prefix.preferred-width / max(1, self.value.character-count);
+    // 后缀约占一半。即使前段全是窄字符，也要给前段和省略号留出空间。
+    private property <int> suffix-length: max(1, floor(self.width / max(2 * self.average-width, 1.5 * Theme.body-size)));
+
+    // Slint 仅支持末尾省略，先保留后缀，再在剩余空间内省略前段。
+    HorizontalLayout {
+        prefix := BuildNumberPart {
+            text: root.value;
+            color: root.foreground;
+            min-width: 0px;
+            horizontal-stretch: 1;
+            horizontal-alignment: root.shortened ? left : right;
+            overflow: elide;
+        }
+        BuildNumberPart {
+            text: root.shortened ? App.build-number-suffix(root.value, root.suffix-length) : "";
+            color: root.foreground;
+            horizontal-stretch: 0;
+        }
+    }
+    Tooltip {
+        VerticalLayout {
+            padding: 8px;
+            Text {
+                text: root.value;
+                color: Theme.ink;
+                font-size: Theme.body-size;
+                min-width: 0px;
+                preferred-width: min(544px, prefix.preferred-width + 4px);
+                wrap: word-wrap;
+                line-height-factor: Theme.line-spacing;
+            }
+        }
+    }
+}
+
 component DetailRow inherits Rectangle {
     in property <string> label;
     in property <string> value;
-    in property <bool> multiline;
+    in property <bool> elide-middle;
     in property <bool> last;
-    height: root.multiline ? max(46px, data.preferred-height + 20px) : 46px;
+    height: 46px;
 
     HorizontalLayout {
         spacing: 12px;
@@ -179,7 +230,7 @@ component DetailRow inherits Rectangle {
             vertical-alignment: center;
         }
         data := CopyText {
-            text: root.value;
+            text: root.elide-middle ? "" : root.value;
             enabled: root.value != "未知";
             font-weight: 500;
             font-size: Theme.body-size;
@@ -188,11 +239,13 @@ component DetailRow inherits Rectangle {
             preferred-width: 0px;
             horizontal-stretch: 1;
             line-height-factor: Theme.line-spacing;
-            wrap: root.multiline ? word-wrap : no-wrap;
-            overflow: root.multiline ? clip : elide;
-            accessible-label: "复制" + root.label + " " + self.text;
+            accessible-label: "复制" + root.label + " " + root.value;
             copy => { App.copy_clipboard(root.value); }
-            Tooltip { text: @markdown("\{root.value}"); }
+            if root.elide-middle: BuildNumber {
+                value: root.value;
+                foreground: data.color;
+            }
+            if !root.elide-middle: Tooltip { text: @markdown("\{root.value}"); }
         }
     }
     if !root.last: Rectangle {
@@ -241,6 +294,6 @@ export component DeviceDetails inherits Surface {
             }
         }
         Rectangle { height: 1px; background: Theme.divider; }
-        DetailRow { label: "系统内部版本号"; value: App.device_build_number; multiline: true; last: true; }
+        DetailRow { label: "系统内部版本号"; value: App.device_build_number; elide-middle: true; last: true; }
     }
 }

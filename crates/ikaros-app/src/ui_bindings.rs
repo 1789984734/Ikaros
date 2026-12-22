@@ -7,6 +7,8 @@ use tokio::sync::mpsc::UnboundedSender;
 /// 将所有 Slint 回调绑定到 MVI Intent 派发通道（按功能区拆分，main.rs 只负责装配与状态投影）
 pub fn bind_all(app: &AppWindow, tx: UnboundedSender<AppIntent>) {
     let app_weak = app.as_weak();
+    app.global::<App>()
+        .on_build_number_suffix(build_number_suffix);
     persist_scrcpy_path(app);
     // 终端命令历史（仅保存在本会话内存中）
     let shell_history: std::rc::Rc<std::cell::RefCell<Vec<SharedString>>> = Default::default();
@@ -396,6 +398,15 @@ pub fn bind_all(app: &AppWindow, tx: UnboundedSender<AppIntent>) {
     app.global::<App>().on_copy_device_identifiers(move |text| {
         copy_to_clipboard(&tx, text.as_str(), "已复制三项设备标识".into());
     });
+}
+
+fn build_number_suffix(value: SharedString, count: i32) -> SharedString {
+    let start = value
+        .char_indices()
+        .rev()
+        .nth(count.max(1) as usize - 1)
+        .map_or(0, |(index, _)| index);
+    value[start..].into()
 }
 
 fn copy_to_clipboard(tx: &UnboundedSender<AppIntent>, text: &str, success_message: String) {
