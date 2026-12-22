@@ -32,10 +32,10 @@ export component JsonExtractorDialog inherits Rectangle {
         background: Theme.dialog;
         GlassPane { kind: overlay; radius: parent.border-radius; }
         border-radius: 22px;
-        drop-shadow-color: Glass.active ? transparent : Theme.shadow;
-        drop-shadow-blur: Glass.active ? 0px : 22px;
+        drop-shadow-color: Glass.appkit ? transparent : Theme.shadow;
+        drop-shadow-blur: Glass.appkit ? 0px : 22px;
         drop-shadow-offset-y: 7px;
-        border-width: 1px;
+        border-width: Theme.panel-border;
         border-color: Theme.edge;
         clip: true;
 

@@ -1,4 +1,5 @@
-//! 在 Slint 的透明 OpenGL 表面下使用 Windows 桌面窗口管理器合成的背景。
+//! DWM 在整个客户区合成一份系统材质。Slint 的窗口、卡片、控件和浮层
+//! 使用同一透明表面，滚动或调整布局时无需重新设置 DWM 属性。
 
 use crate::{AppWindow, WindowMaterial};
 use i_slint_backend_winit::winit::{
@@ -13,7 +14,7 @@ use windows_sys::Win32::{
     Graphics::Dwm::{
         DwmExtendFrameIntoClientArea, DwmSetWindowAttribute, DWMSBT_AUTO, DWMSBT_MAINWINDOW,
         DWMSBT_TRANSIENTWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE,
-        DWMWINDOWATTRIBUTE,
+        DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DEFAULT, DWMWCP_ROUND, DWMWINDOWATTRIBUTE,
     },
     UI::{
         Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW},
@@ -81,8 +82,11 @@ fn apply_backdrop(window: &Window) -> bool {
             && set_attribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_TRANSIENTWINDOW))
             || set_attribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_MAINWINDOW));
     if enabled && extend_frame(hwnd, -1) {
+        // 圆角由系统按窗口状态决定，最大化、贴靠时不绘制额外的透明边角。
+        set_attribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
         return true;
     }
+    set_attribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DEFAULT);
     set_attribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_AUTO);
     extend_frame(hwnd, 0);
     false

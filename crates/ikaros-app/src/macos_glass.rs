@@ -4,7 +4,8 @@ use crate::{AppWindow, Glass, GlassFrame, GlassKind};
 use objc2::{rc::Retained, MainThreadOnly};
 use objc2_app_kit::{
     NSAutoresizingMaskOptions as Resize, NSColor, NSGlassEffectContainerView, NSGlassEffectView,
-    NSGlassEffectViewStyle, NSView, NSWindowOrderingMode,
+    NSGlassEffectViewStyle, NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial,
+    NSVisualEffectState, NSVisualEffectView, NSWindowOrderingMode,
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use slint::{Color, ComponentHandle, Model, ModelRc, VecModel};
@@ -78,11 +79,11 @@ impl Scene {
             NSGlassEffectView::alloc(view.mtm()),
             background.bounds(),
         );
-        // 整窗标准玻璃模糊背后的文字。上面的 Clear 玻璃保留颜色与折射亮边。
         backdrop.setStyle(NSGlassEffectViewStyle::Regular);
         backdrop.setCornerRadius(24.0);
         backdrop.setAutoresizingMask(flexible());
         background.addSubview(&backdrop);
+        add_window_blur(&background);
         let groups = [
             GlassKind::Chrome,
             GlassKind::Fixed,
@@ -153,6 +154,20 @@ impl Scene {
             true
         });
     }
+}
+
+// 只模糊整窗玻璃的输出。后加入的 Clear 玻璃和 Metal 前景保留折射亮边与清晰文字。
+fn add_window_blur(background: &NSView) {
+    let blur = NSVisualEffectView::initWithFrame(
+        NSVisualEffectView::alloc(background.mtm()),
+        background.bounds(),
+    );
+    blur.setAutoresizingMask(flexible());
+    blur.setBlendingMode(NSVisualEffectBlendingMode::WithinWindow);
+    blur.setMaterial(NSVisualEffectMaterial::Sidebar);
+    blur.setState(NSVisualEffectState::Active);
+    blur.setAlphaValue(0.75);
+    background.addSubview(&blur);
 }
 
 fn flexible() -> Resize {
