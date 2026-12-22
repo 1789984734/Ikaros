@@ -429,6 +429,56 @@ fn long_delete_path_keeps_both_actions_visible_at_minimum_size() {
 }
 
 #[test]
+fn overview_shows_both_ends_of_the_build_number_and_copies_the_full_value() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = AppWindow::new().unwrap();
+    let (tx, mut intents) = tokio::sync::mpsc::unbounded_channel();
+    crate::ui_bindings::bind_all(&ui, tx);
+    let app = ui.global::<App>();
+    app.set_current_serial("TEST-DEVICE".into());
+    let copied = Rc::new(RefCell::new(None));
+    let clipboard = copied.clone();
+    app.on_copy_clipboard(move |value| *clipboard.borrow_mut() = Some(value));
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(850, 550));
+
+    let build = |start: &str, middle: &str, end: &str| {
+        let padding = "版本_TEST_".repeat(12);
+        let number = format!("{start}_{padding}{middle}{padding}_{end}");
+        app.set_device_build_number(number.into());
+        render(&window)
+    };
+    for size in [11, 13, 16] {
+        ui.global::<crate::Fonts>().set_ui_size(size);
+        let original = build("ABC", "123", "1000");
+        // 首尾变化必须反映在同一行，替换被省略的中段则不应影响画面。
+        let row = 435 * 850..476 * 850;
+        let prefix = build("XYZ", "123", "1000");
+        let suffix = build("ABC", "123", "2000");
+        let middle = build("ABC", "321", "1000");
+        assert!(
+            original[row.clone()] != prefix[row.clone()],
+            "prefix at {size}"
+        );
+        assert!(
+            original[row.clone()] != suffix[row.clone()],
+            "suffix at {size}"
+        );
+        assert!(original[row.clone()] == middle[row]);
+    }
+    for x in [420., 785.] {
+        click(ui.window(), x, 455., PointerEventButton::Left);
+        assert_eq!(copied.take(), Some(app.get_device_build_number()));
+    }
+    click(ui.window(), 770., 162., PointerEventButton::Left);
+    assert!(matches!(
+        intents.try_recv(),
+        Ok(crate::AppIntent::CaptureBugreport)
+    ));
+}
+
+#[test]
 fn all_six_metric_units_are_visible_at_minimum_size() {
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
