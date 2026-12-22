@@ -49,8 +49,11 @@ export component AppWindow inherits Window {
     min-height: 550px;
     background: root.material == WindowMaterial.fallback ? Theme.canvas : transparent;
 
-    if root.material == WindowMaterial.fallback: Rectangle { background: Theme.backdrop; }
-    if Glass.windows: Rectangle { background: Theme.window-tint; }
+    if !Glass.active: Rectangle { background: Theme.backdrop; }
+    if Glass.windows: Rectangle {
+        background: Theme.window-tint;
+        Rectangle { background: Theme.window-frost; }
+    }
 
     sidebar := Sidebar {
         opacity: root.modal ? 0 : 1;

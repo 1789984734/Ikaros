@@ -42,7 +42,7 @@ pub fn bind(app: &AppWindow, mut on_event: impl FnMut(&winit::event::WindowEvent
                 if let Some(app) = rendering_app.upgrade() {
                     compositor
                         .borrow_mut()
-                        .sync(app.global::<Glass>().get_tint(), app.get_modal());
+                        .sync(&app.global::<Glass>(), app.get_modal());
                 }
             }
         })
