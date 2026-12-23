@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use slint::{Color, Model, ModelRc, VecModel};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, Notify};
@@ -48,78 +48,18 @@ use mvi::{AppIntent, AppStore, AppViewState};
 
 slint::include_modules!();
 
-/// 查找可执行文件同级或资源目录下的内置工具目录 (如 tools/scrcpy, scrcpy, tools 等)
-fn find_bundled_tool_dir() -> Option<PathBuf> {
-    let exe_path = std::env::current_exe().ok()?;
-    let exe_dir = exe_path.parent()?;
-
-    let candidates = [
-        exe_dir.join("tools/scrcpy"),
-        exe_dir.join("scrcpy"),
-        exe_dir.join("tools"),
-        // macOS App Bundle 内 Contents/Resources/tools/scrcpy
-        exe_dir.join("../Resources/tools/scrcpy"),
-        exe_dir.join("../Resources/tools"),
-        exe_dir.to_path_buf(),
-    ];
-
-    for candidate in candidates {
-        if candidate.is_dir() {
-            // 只要目录下存在 scrcpy(.exe) 或 adb(.exe)，即认定为工具目录
-            if candidate.join("scrcpy.exe").is_file()
-                || candidate.join("scrcpy").is_file()
-                || candidate.join("adb.exe").is_file()
-                || candidate.join("adb").is_file()
-            {
-                return Some(candidate);
-            }
-        }
-    }
-    None
-}
-
-/// 自动探测 scrcpy 可执行路径 (内置目录优先，其次探测系统 PATH)
-fn find_default_scrcpy_path() -> Option<String> {
-    if let Some(tool_dir) = find_bundled_tool_dir() {
-        if tool_dir.join("scrcpy.exe").is_file() {
-            return Some(tool_dir.join("scrcpy.exe").to_string_lossy().to_string());
-        }
-        if tool_dir.join("scrcpy").is_file() {
-            return Some(tool_dir.join("scrcpy").to_string_lossy().to_string());
-        }
-        return Some(tool_dir.to_string_lossy().to_string());
-    }
-
-    // 探测系统 PATH 中是否存在 scrcpy
-    #[cfg(target_os = "windows")]
-    let exe_name = "scrcpy.exe";
-    #[cfg(not(target_os = "windows"))]
-    let exe_name = "scrcpy";
-
-    if let Ok(path) = std::env::var("PATH") {
-        for dir in std::env::split_paths(&path) {
-            let candidate = dir.join(exe_name);
-            if candidate.is_file() {
-                return Some(candidate.to_string_lossy().to_string());
-            }
-        }
-    }
-    None
-}
-
 /// 确保 GUI 环境下的 PATH 包含内置工具目录及常见 Android SDK / 系统工具目录
 fn ensure_environment_path() {
-    let current_paths: Vec<PathBuf> = std::env::var_os("PATH")
+    let mut current_paths: Vec<PathBuf> = std::env::var_os("PATH")
         .map(|p| std::env::split_paths(&p).collect())
         .unwrap_or_default();
 
     let mut new_paths = Vec::new();
 
-    // 1. 内置工具目录最高优先级（保证自带的 adb/scrcpy 优先被调用，防止版本冲突）
-    if let Some(bundled) = find_bundled_tool_dir() {
-        if !current_paths.contains(&bundled) {
-            new_paths.push(bundled);
-        }
+    // 1. 将随包提供的 adb 放在系统工具之前。
+    if let Some(bundled) = scrcpy::bundled_tool_dir().filter(|dir| dir.is_dir()) {
+        current_paths.retain(|path| path != &bundled);
+        new_paths.push(bundled);
     }
 
     // 2. 跨平台探测常见的系统及 SDK 安装目录
@@ -217,20 +157,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "windows")]
     windows_backdrop::bind(&app, apk_drag::handler(&app, intent_tx.clone()));
     let app_weak = app.as_weak();
-    // 在首帧前恢复外观和外部 scrcpy 路径。
+    // 在首帧前恢复外观。
     let flush_glass = {
         let config = app_config::load();
         appearance_ui::bind(&app, &config, app_config::config_file_path());
         font_ui::bind(&app, &config);
-        let flush = glass_ui::bind(&app, &config, app_config::config_file_path());
-        let scrcpy_path = config
-            .scrcpy_path
-            .filter(|p| !p.trim().is_empty() && Path::new(p).exists())
-            .or_else(find_default_scrcpy_path);
-        if let Some(path) = scrcpy_path {
-            app.global::<App>().set_scrcpy_path(path.into());
-        }
-        flush
+        glass_ui::bind(&app, &config, app_config::config_file_path())
     };
     performance_ui::bind(&app, intent_tx.clone());
     file_ui::bind(&app, intent_tx.clone());

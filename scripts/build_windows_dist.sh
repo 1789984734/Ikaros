@@ -14,7 +14,7 @@ TOOLS_DIR="$OUTPUT_DIR/tools/scrcpy"
 ZIP_FILE="$DIST_DIR/${PACKAGE_NAME}.zip"
 
 # 官方发布的 Windows 平台便携包 (含完整匹配的 adb.exe 与 scrcpy.exe 及运行时库)
-SCRCPY_VERSION="v5.1"
+SCRCPY_VERSION=$(<"$ROOT_DIR/crates/ikaros-app/scrcpy.version")
 SCRCPY_ZIP="scrcpy-win64-${SCRCPY_VERSION}.zip"
 SCRCPY_URL="https://github.com/Genymobile/scrcpy/releases/download/${SCRCPY_VERSION}/${SCRCPY_ZIP}"
 
@@ -38,12 +38,7 @@ echo "📥 拷贝主程序 ikaros.exe..."
 cp "$ROOT_DIR/target/x86_64-pc-windows-gnu/release/ikaros.exe" "$OUTPUT_DIR/ikaros.exe"
 
 # 4. 获取并解压官方配套的 Windows scrcpy + adb 工具包
-if [ ! -f "$CACHE_DIR/$SCRCPY_ZIP" ]; then
-    echo "🌐 下载官方 Windows 配套工具包 (scrcpy + adb)..."
-    curl -fSL "$SCRCPY_URL" -o "$CACHE_DIR/$SCRCPY_ZIP"
-else
-    echo "⚡ 使用已缓存的官方配套工具包: $SCRCPY_ZIP"
-fi
+bash "$ROOT_DIR/scripts/cache_archive.sh" "$CACHE_DIR" "$SCRCPY_URL" f5f70ed1f7fa09577f1b6d79743623bfd52f325c5e4d3c37eec6771d8234e0fa
 
 echo "📦 释放内置工具链到 $TOOLS_DIR ..."
 TMP_EXTRACT="$DIST_DIR/.tmp_scrcpy"
@@ -52,12 +47,10 @@ mkdir -p "$TMP_EXTRACT"
 unzip -q "$CACHE_DIR/$SCRCPY_ZIP" -d "$TMP_EXTRACT"
 
 # 将解压后的子目录内容移动到 tools/scrcpy
-EXTRACTED_SUBDIR=$(find "$TMP_EXTRACT" -mindepth 1 -maxdepth 1 -type d | head -n 1)
-if [ -n "$EXTRACTED_SUBDIR" ]; then
-    cp -r "$EXTRACTED_SUBDIR"/* "$TOOLS_DIR/"
-else
-    cp -r "$TMP_EXTRACT"/* "$TOOLS_DIR/"
-fi
+cp -R "$TMP_EXTRACT/scrcpy-win64-$SCRCPY_VERSION/." "$TOOLS_DIR/"
+for tool in scrcpy.exe adb.exe scrcpy-server; do
+    test -s "$TOOLS_DIR/$tool"
+done
 rm -rf "$TMP_EXTRACT"
 
 # 5. 生成使用说明文件

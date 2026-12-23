@@ -1,11 +1,11 @@
 Ikaros macOS 包内工具与第三方声明
 
-scrcpy 客户端及 Android 服务端 5.1
+scrcpy 客户端及 Android 服务端 5.2
 版权与 Apache License 2.0 见 scrcpy-LICENSE.txt。
-官方发行页 https://github.com/Genymobile/scrcpy/releases/tag/v5.1
-对应源码 https://github.com/Genymobile/scrcpy/tree/v5.1
-macOS 客户端构建脚本 https://github.com/Genymobile/scrcpy/blob/v5.1/release/build_macos.sh
-依赖版本、源码下载、构建参数与校验和 https://github.com/Genymobile/scrcpy/tree/v5.1/app/deps
+官方发行页 https://github.com/Genymobile/scrcpy/releases/tag/v5.2
+对应源码 https://github.com/Genymobile/scrcpy/tree/v5.2
+macOS 客户端构建脚本 https://github.com/Genymobile/scrcpy/blob/v5.2/release/build_macos.sh
+依赖版本、源码下载、构建参数与校验和 https://github.com/Genymobile/scrcpy/tree/v5.2/app/deps
 
 Android Debug Bridge (adb)
 来源为 scrcpy 官方 macOS 包采用的 Google Android SDK Platform-Tools 37.0.4。原始发行包附带的版权和许可声明见 Android-Platform-Tools-NOTICE.txt。

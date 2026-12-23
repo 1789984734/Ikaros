@@ -21,7 +21,7 @@ const RECORDING_STOP_TIMEOUT: Duration = Duration::from_secs(10);
 const OUTPUT_DRAIN_TIMEOUT: Duration = Duration::from_secs(2);
 
 impl AppStore {
-    pub(super) fn on_start_screen_recording(&mut self, binary_path: String) {
+    pub(super) fn on_start_screen_recording(&mut self) {
         if self.state.screen_recording.is_some() {
             self.state.status_message = "已有录屏任务，请先停止当前录屏".into();
             return;
@@ -35,16 +35,12 @@ impl AppStore {
             self.state.status_message = "请先连接或选择一台设备".into();
             return;
         }
-        if binary_path.trim().is_empty() {
-            self.state.status_message = "未找到 scrcpy，请先在投屏页配置 scrcpy 路径".into();
-            return;
-        }
         let Some(local_path) = tool_output_path(&serial, "record", "mp4") else {
             self.state.status_message = "无法确定保存目录".into();
             return;
         };
 
-        let options = screen_recording_options(binary_path, &local_path);
+        let options = screen_recording_options(&local_path);
         let (stop_tx, stop_rx) = watch::channel(false);
         self.screen_recording_stop_tx = Some(stop_tx);
         self.state.screen_recording = Some(ScreenRecordingState {
@@ -94,19 +90,13 @@ impl AppStore {
     }
 }
 
-fn screen_recording_options(binary_path: String, local_path: &Path) -> ScrcpyLaunchOptions {
+fn screen_recording_options(local_path: &Path) -> ScrcpyLaunchOptions {
     ScrcpyLaunchOptions {
-        binary_path,
-        max_size: None,
-        max_fps: None,
-        bit_rate: None,
-        video_codec: None,
-        audio: false,
-        stay_awake: false,
         extra_args: vec![
             "--no-window".into(),
             format!("--record={}", local_path.display()),
         ],
+        ..Default::default()
     }
 }
 

@@ -32,9 +32,6 @@ pub struct AppConfig {
     pub glass_transparency: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub glass_blur: Option<i32>,
-    /// 外部 scrcpy 本体所在目录（持久化，重启后恢复）
-    #[serde(default)]
-    pub scrcpy_path: Option<String>,
     /// 旧版全局自定义参数，作为尚未配置的设备的初始值。
     #[serde(default)]
     pub scrcpy_extra_args: String,
@@ -168,7 +165,6 @@ mod tests {
             glass_enabled: Some(false),
             glass_transparency: Some(25),
             glass_blur: Some(90),
-            scrcpy_path: Some("/Applications/scrcpy".into()),
             scrcpy_extra_args: "--turn-screen-off '--record=/tmp/a b.mp4'".into(),
             scrcpy_devices: BTreeMap::from([(
                 "serial".into(),
@@ -187,19 +183,24 @@ mod tests {
     }
 
     #[test]
-    fn older_config_without_custom_arguments_keeps_existing_settings() {
+    fn legacy_scrcpy_path_is_ignored_without_losing_other_settings() {
         let parsed: AppConfig = serde_json::from_str(
             r#"{
                 "scrcpy_path": "/Applications/scrcpy",
+                "scrcpy_extra_args": "--stay-awake",
                 "default_download_dir": "/Users/demo/Downloads",
                 "wireless_history": ["192.168.1.8:5555"]
             }"#,
         )
         .unwrap();
+        assert!(serde_json::to_value(&parsed)
+            .unwrap()
+            .get("scrcpy_path")
+            .is_none());
         assert_eq!(
             parsed,
             AppConfig {
-                scrcpy_path: Some("/Applications/scrcpy".into()),
+                scrcpy_extra_args: "--stay-awake".into(),
                 default_download_dir: Some("/Users/demo/Downloads".into()),
                 wireless_history: vec!["192.168.1.8:5555".into()],
                 ..AppConfig::default()

@@ -54,7 +54,7 @@ pub enum AppIntent {
     },
 
     // ========== 投屏交互意图 ==========
-    /// 使用 UI 收集的参数启动外部 scrcpy 客户端
+    /// 使用 UI 收集的参数启动内置 scrcpy 客户端
     StartMirroring {
         serial: String,
         options: ScrcpyLaunchOptions,
@@ -217,9 +217,7 @@ pub enum AppIntent {
     /// 截取当前设备屏幕并保存到本地
     CaptureScreenshot,
     /// 使用 scrcpy 开始不限定时长的设备录屏
-    StartScreenRecording {
-        binary_path: String,
-    },
+    StartScreenRecording,
     /// 手动停止当前录屏并完成视频封装
     StopScreenRecording,
     /// 当前录屏进程已结束并返回保存结果

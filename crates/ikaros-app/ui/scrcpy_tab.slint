@@ -212,7 +212,7 @@ export component ScrcpyTab inherits PageScroll {
     }
     ScrcpyParameterHelp {
         parameters: App.scrcpy_parameter_help;
-        version: App.scrcpy_help_version;
+        version: App.scrcpy_version;
         copy(text) => { App.copy_clipboard(text); }
         open-documentation(index) => { App.open_scrcpy_parameter_doc(index); }
     }

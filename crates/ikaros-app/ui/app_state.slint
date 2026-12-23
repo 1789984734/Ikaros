@@ -36,7 +36,6 @@ export global App {
     in property <int> mirroring_phase: 0;
     in property <string> mirroring_error: "";
     in property <bool> scrcpy_using_fallback: false;
-    in-out property <string> scrcpy_path: "";
     in-out property <int> scrcpy_max_size;
     in-out property <int> scrcpy_max_fps;
     in-out property <int> scrcpy_bit_rate;
@@ -46,7 +45,7 @@ export global App {
     in-out property <string> scrcpy_extra_args: "";
     in property <[ScrcpyTagData]> scrcpy_custom_tags: [];
     in property <[ScrcpyParameterInfo]> scrcpy_parameter_help: [];
-    in property <string> scrcpy_help_version;
+    in property <string> scrcpy_version;
     in property <string> current_dir_path: "/sdcard";
     in property <[FileItemData]> file_items: [];
     in property <string> file_path_completion_query;
@@ -126,7 +125,6 @@ export global App {
     callback switch_tab(int);
     callback start_mirroring();
     callback stop_mirroring();
-    callback browse_scrcpy_path();
     callback scrcpy_preferences_changed();
     callback scrcpy_extra_args_changed();
     callback add_scrcpy_tag();
@@ -193,7 +191,6 @@ export global App {
     pure callback complete_log_filter(string, int) -> [LogFilterCompletion];
     callback copy_clipboard(string);
     callback copy_device_identifiers(string);
-    callback scrcpy_path_changed();
     callback open_json_extractor(string);
     callback search_json_fields(string);
     callback close_json_extractor();
