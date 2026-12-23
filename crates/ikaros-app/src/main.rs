@@ -4,7 +4,7 @@ use slint::{Color, Model, ModelRc, VecModel};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, Notify};
 use tracing::{info, Level};
 use tracing_subscriber::FmtSubscriber;
 
@@ -243,7 +243,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ui_bindings::bind_all(&app, intent_tx.clone());
 
     // 6. 启动后台单向数据流 (MVI Loop)
-    let _state_timer = start_state_loop(store, intent_rx, app_weak.clone());
+    start_state_loop(store, intent_rx, app_weak);
 
     // 7. 启动设备热插拔自动监听 (host:track-devices)；adb server 重启导致流断开后自动重连
     {
@@ -312,96 +312,89 @@ fn snapshot_channel(intent: &AppIntent) -> SnapshotChannel {
     }
 }
 
-/// Keep only the latest snapshot; log bursts must never queue work on the UI thread.
+impl SnapshotChannel {
+    // 切页总会投影整个目标页。后台流仍写入 Store，无需唤醒窗口。
+    fn visible_on(self, tab: i32) -> bool {
+        matches!(
+            (self, tab),
+            (Self::Main, _)
+                | (Self::Transfer, 2)
+                | (Self::Log, 4)
+                | (Self::ShellOutput, 5)
+                | (Self::Performance, 6)
+        )
+    }
+
+    fn merge(self, pending: Option<Self>, tab: i32) -> Option<Self> {
+        if pending == Some(Self::Main) || !self.visible_on(tab) {
+            pending
+        } else {
+            Some(self)
+        }
+    }
+}
+
+/// 在前一次界面更新完成前只记录待刷新的通道，不为每个数据块复制整个状态。
 fn start_state_loop(
     mut store: AppStore,
     mut intents: mpsc::UnboundedReceiver<AppIntent>,
     ui: slint::Weak<AppWindow>,
-) -> slint::Timer {
-    let (snapshots, mut latest) =
-        watch::channel((0_u64, 0_u64, 0_u64, 0_u64, 0_u64, store.state.clone()));
+) {
     tokio::spawn(async move {
-        let mut revision = 0_u64;
-        let mut log_revision = 0_u64;
-        let mut performance_revision = 0_u64;
-        let mut shell_revision = 0_u64;
-        let mut transfer_revision = 0_u64;
-        while let Some(intent) = intents.recv().await {
-            match snapshot_channel(&intent) {
-                SnapshotChannel::Performance => {
-                    performance_revision = performance_revision.wrapping_add(1);
+        let ready = Arc::new(Notify::new());
+        ready.notify_one();
+        let mut pending = None;
+        loop {
+            tokio::select! {
+                biased;
+                _ = ready.notified(), if pending.is_some() => {
+                    let update = snapshot(pending.take().unwrap(), &store.state);
+                    let ready = ready.clone();
+                    if ui.upgrade_in_event_loop(move |ui| {
+                        update(&ui);
+                        slint::Timer::single_shot(Duration::from_millis(100), move || ready.notify_one());
+                    }).is_err() {
+                        break;
+                    }
                 }
-                SnapshotChannel::ShellOutput => {
-                    shell_revision = shell_revision.wrapping_add(1);
-                }
-                SnapshotChannel::Transfer => {
-                    transfer_revision = transfer_revision.wrapping_add(1);
-                }
-                SnapshotChannel::Log => {
-                    log_revision = log_revision.wrapping_add(1);
-                }
-                SnapshotChannel::Main => {
-                    revision = revision.wrapping_add(1);
+                next = intents.recv() => {
+                    let Some(intent) = next else { break };
+                    let channel = snapshot_channel(&intent);
+                    store.dispatch(intent).await;
+                    pending = channel.merge(pending, store.state.active_tab);
                 }
             }
-            store.dispatch(intent).await;
-            snapshots.send_replace((
-                revision,
-                log_revision,
-                performance_revision,
-                shell_revision,
-                transfer_revision,
-                store.state.clone(),
-            ));
         }
     });
+}
 
-    let timer = slint::Timer::default();
-    let mut applied_revision = None;
-    let mut applied_log_revision = None;
-    let mut applied_performance_revision = None;
-    let mut applied_shell_revision = None;
-    let mut applied_transfer_revision = None;
-    timer.start(
-        slint::TimerMode::Repeated,
-        Duration::from_millis(100),
-        move || {
-            if !latest.has_changed().unwrap_or(false) {
-                return;
-            }
-            let snapshot = latest.borrow_and_update();
-            let (main_rev, log_rev, perf_rev, shell_rev, transfer_rev, state) = &*snapshot;
-            let Some(ui) = ui.upgrade() else { return };
-            if applied_revision != Some(*main_rev) {
-                apply_state_to_ui(&ui, state);
-                applied_revision = Some(*main_rev);
-                applied_log_revision = Some(*log_rev);
-                applied_performance_revision = Some(*perf_rev);
-                applied_shell_revision = Some(*shell_rev);
-                applied_transfer_revision = Some(*transfer_rev);
-            } else if state.active_tab == 4 && applied_log_revision != Some(*log_rev) {
-                apply_logcat_to_ui(&ui, state);
-                applied_log_revision = Some(*log_rev);
-            } else if state.active_tab == 6 && applied_performance_revision != Some(*perf_rev) {
-                performance_ui::apply(&ui, state);
-                applied_performance_revision = Some(*perf_rev);
-            } else if state.active_tab == 5 && applied_shell_revision != Some(*shell_rev) {
-                // 终端高频输出走独立通道，只刷新输出文本，避免整页重建
-                ui.global::<App>()
-                    .set_shell_output(state.shell_output.clone().into());
-                ui.global::<App>().set_is_shell_busy(state.is_shell_busy);
-                applied_shell_revision = Some(*shell_rev);
-            } else if applied_transfer_revision != Some(*transfer_rev) {
-                // 传输进度走独立通道，只刷两个属性，避免高频整页重建
-                ui.global::<App>()
-                    .set_file_transfer_percent(state.file_transfer_percent);
-                ui.global::<App>()
-                    .set_file_status_text(state.file_transfer_message.clone().into());
-                applied_transfer_revision = Some(*transfer_rev);
-            }
-        },
-    );
-    timer
+fn snapshot(channel: SnapshotChannel, state: &AppViewState) -> Box<dyn FnOnce(&AppWindow) + Send> {
+    match channel {
+        SnapshotChannel::Main => {
+            let state = state.clone();
+            Box::new(move |ui| apply_state_to_ui(ui, &state))
+        }
+        SnapshotChannel::Log => {
+            let logs = state.display_logs.clone();
+            Box::new(move |ui| apply_log_entries(ui, &logs))
+        }
+        SnapshotChannel::Performance => {
+            let performance = state.performance.clone();
+            Box::new(move |ui| performance_ui::apply(ui, &performance))
+        }
+        SnapshotChannel::ShellOutput => {
+            let output = state.shell_output.clone();
+            Box::new(move |ui| ui.global::<App>().set_shell_output(output.into()))
+        }
+        SnapshotChannel::Transfer => {
+            let percent = state.file_transfer_percent;
+            let message = state.file_transfer_message.clone();
+            Box::new(move |ui| {
+                ui.global::<App>().set_file_transfer_percent(percent);
+                ui.global::<App>().set_file_status_text(message.into());
+            })
+        }
+    }
 }
 
 fn apply_logcat_to_ui(ui: &AppWindow, state: &AppViewState) {
@@ -446,8 +439,11 @@ fn apply_logcat_to_ui(ui: &AppWindow, state: &AppViewState) {
         Some(LogLevel::Error) | Some(LogLevel::Fatal) => 5,
     };
     ui.global::<App>().set_log_level_selected(level);
-    let items: Vec<LogItemData> = state
-        .display_logs
+    apply_log_entries(ui, &state.display_logs);
+}
+
+fn apply_log_entries(ui: &AppWindow, logs: &[Arc<ikaros_domain::LogEntry>]) {
+    let items: Vec<LogItemData> = logs
         .iter()
         .map(|log| {
             let color = match log.level {
@@ -457,22 +453,20 @@ fn apply_logcat_to_ui(ui: &AppWindow, state: &AppViewState) {
                 LogLevel::Debug => Color::from_rgb_u8(248, 248, 242),
                 LogLevel::Verbose => Color::from_rgb_u8(98, 114, 164),
             };
+            let package_filter =
+                slint::SharedString::from(log.package_name.as_deref().unwrap_or_default());
+            let package_name = match (&log.package_name, &log.process_name) {
+                (Some(_), _) => package_filter.clone(),
+                (None, Some(name)) => format!("— ({name})").into(),
+                (None, None) => "—".into(),
+            };
             LogItemData {
-                timestamp: log.timestamp.clone().into(),
+                timestamp: log.timestamp.as_str().into(),
                 level: log.level.as_str().into(),
-                tag: log.tag.clone().into(),
-                package_name: log
-                    .package_name
-                    .clone()
-                    .unwrap_or_else(|| {
-                        log.process_name
-                            .as_ref()
-                            .map(|name| format!("— ({name})"))
-                            .unwrap_or_else(|| "—".into())
-                    })
-                    .into(),
-                package_filter: log.package_name.clone().unwrap_or_default().into(),
-                message: log.message.clone().into(),
+                tag: log.tag.as_str().into(),
+                package_name,
+                package_filter,
+                message: log.message.as_str().into(),
                 level_color: color,
             }
         })
@@ -490,7 +484,7 @@ fn apply_state_to_ui(ui: &AppWindow, state: &AppViewState) {
         4 => apply_logcat_to_ui(ui, state),
         6 => {
             performance_ui::apply_choices(ui, state);
-            performance_ui::apply(ui, state);
+            performance_ui::apply(ui, &state.performance);
         }
         _ => {}
     }
@@ -708,6 +702,18 @@ fn apply_packages_to_ui(ui: &AppWindow, state: &AppViewState) {
 mod tests {
     use super::*;
     use ikaros_domain::TransferProgress;
+
+    #[test]
+    fn only_visible_streams_schedule_updates_and_main_wins_when_coalesced() {
+        use SnapshotChannel::*;
+        for (tab, stream) in [(2, Transfer), (4, Log), (5, ShellOutput), (6, Performance)] {
+            assert_eq!(stream.merge(None, 0), None);
+            assert_eq!(stream.merge(None, tab), Some(stream));
+            assert_eq!(stream.merge(Some(Main), tab), Some(Main));
+            assert_eq!(Main.merge(Some(stream), tab), Some(Main));
+        }
+        assert_eq!(ShellOutput.merge(Some(Log), 4), Some(Log));
+    }
 
     #[test]
     fn snapshot_channel_routes_terminal_finish_through_main_channel() {

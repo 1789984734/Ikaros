@@ -42,6 +42,9 @@ impl Selection {
     }
 
     fn reconcile(&mut self, old: &[LogItemData], new: &[LogItemData]) {
+        if self.rows.is_empty() && self.anchor.is_none() && self.drag.is_none() {
+            return;
+        }
         let mut next_old = 0;
         let mut mapping = vec![None; old.len()];
         for (new_index, row) in new.iter().enumerate() {
@@ -132,12 +135,15 @@ fn bind_entries(
         if old == new {
             return;
         }
-        ui.global::<App>()
-            .set_log_updates_pending(!ui.global::<App>().get_follow_latest_logs());
+        let following = ui.global::<App>().get_follow_latest_logs();
+        ui.global::<App>().set_log_updates_pending(!following);
         let mut selection = selection.borrow_mut();
+        let refresh_flags = !selection.rows.is_empty() || old.len() != new.len();
         selection.reconcile(&old, &new);
-        update_rows(&entries, &old, new);
-        publish(&ui, &selection);
+        update_rows(&entries, &old, new, following);
+        if refresh_flags {
+            publish(&ui, &selection);
+        }
     });
 }
 
@@ -160,8 +166,18 @@ fn bind_follow(ui: &AppWindow) {
     });
 }
 
-// Preserve surviving rows when the bounded log window drops old entries and appends new ones.
-fn update_rows<T: Clone + PartialEq + 'static>(entries: &VecModel<T>, old: &[T], new: Vec<T>) {
+fn update_rows<T: Clone + PartialEq + 'static>(
+    entries: &VecModel<T>,
+    old: &[T],
+    new: Vec<T>,
+    following: bool,
+) {
+    // 跟随末尾时整批更新，避免逐行移除引发滚动跳动和二次重绘。
+    // 手动浏览时保留重叠的行，让列表保持在用户正在阅读的位置。
+    if following && old.len() == new.len() {
+        entries.set_vec(new);
+        return;
+    }
     let overlap = (0..old.len()).find(|&start| new.starts_with(&old[start..]));
     let Some(trim) = overlap else {
         entries.set_vec(new);

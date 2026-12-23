@@ -36,6 +36,15 @@ slint::slint! {
             height: parent.height;
         }
     }
+
+    export component TabSwitchWindow inherits Window {
+        width: 700px;
+        height: 320px;
+        if App.active_tab == 5: TerminalTab {
+            width: parent.width;
+            height: parent.height;
+        }
+    }
 }
 
 struct TestPlatform(Rc<MinimalSoftwareWindow>);
@@ -98,6 +107,20 @@ fn has_visible_green_output_pixels(pixels: &SharedPixelBuffer<Rgb8Pixel>) -> boo
         let y = idx / width;
         y >= 60 && pixel.g >= 80 && pixel.g > pixel.r.saturating_add(30) && pixel.g > pixel.b
     })
+}
+
+#[test]
+fn opening_terminal_with_background_output_starts_at_the_latest_line() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = TabSwitchWindow::new().unwrap();
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(700, 320));
+    let app = ui.global::<App>();
+    app.set_shell_output(format!("{}finished", "\n".repeat(80)).into());
+    render(&window);
+    app.set_active_tab(5);
+    assert!(has_visible_green_output_pixels(&render_frames(&window, 4)));
 }
 
 #[test]

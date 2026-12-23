@@ -366,7 +366,7 @@ fn check_locked_live_updates(
             .cloned()
             .chain(scroll_rows(20_000 + batch * 5, 20_005 + batch * 5))
             .collect();
-        update_rows(entries, &old, new);
+        update_rows(entries, &old, new, ui.get_following());
         for _ in 0..6 {
             render(window);
         }
@@ -407,7 +407,12 @@ fn check_follow_stability(
     for batch in 1..=20 {
         start += if batch % 3 == 0 { 700 } else { 53 };
         let old = entries.iter().collect::<Vec<_>>();
-        update_rows(entries, &old, scroll_rows(start, start + 300));
+        update_rows(
+            entries,
+            &old,
+            scroll_rows(start, start + 300),
+            ui.get_following(),
+        );
         for _ in 0..6 {
             render(window);
         }

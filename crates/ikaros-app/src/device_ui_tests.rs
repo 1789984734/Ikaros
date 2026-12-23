@@ -77,6 +77,38 @@ fn identifier_state() -> crate::mvi::state::AppViewState {
 }
 
 #[test]
+fn shell_updates_are_isolated_and_switching_back_restores_complete_output() {
+    use crate::{snapshot, SnapshotChannel};
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window))).unwrap();
+    let ui = AppWindow::new().unwrap();
+    let app = ui.global::<App>();
+    let mut state = crate::AppViewState {
+        active_tab: 5,
+        is_shell_busy: true,
+        shell_output: "first".into(),
+        status_message: "running".into(),
+        ..Default::default()
+    };
+    snapshot(SnapshotChannel::Main, &state)(&ui);
+    state.shell_output.push_str(" second");
+    state.status_message = "finished".into();
+    snapshot(SnapshotChannel::ShellOutput, &state)(&ui);
+    assert_eq!(app.get_shell_output(), "first second");
+    assert_eq!(app.get_status_message(), "running");
+    assert!(app.get_is_shell_busy());
+    state.active_tab = 0;
+    snapshot(SnapshotChannel::Main, &state)(&ui);
+    state.shell_output.push_str(" third");
+    state.is_shell_busy = false;
+    state.active_tab = 5;
+    snapshot(SnapshotChannel::Main, &state)(&ui);
+    assert_eq!(app.get_shell_output(), "first second third");
+    assert_eq!(app.get_status_message(), "finished");
+    assert!(!app.get_is_shell_busy());
+}
+
+#[test]
 fn every_tab_follows_appearance_changes_at_minimum_size() {
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
