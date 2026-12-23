@@ -94,7 +94,7 @@ fn bind_parameter_help(ui: &AppWindow) {
     ui.global::<App>()
         .set_scrcpy_parameter_help(ModelRc::from(Rc::new(VecModel::from(parameters))));
     ui.global::<App>()
-        .set_scrcpy_help_version(scrcpy_parameters::DOCUMENTATION_VERSION.into());
+        .set_scrcpy_version(scrcpy_parameters::VERSION.into());
     ui.global::<App>().on_describe_scrcpy_parameter(|argument| {
         scrcpy_parameters::describe_argument(argument.as_str()).into()
     });

@@ -167,11 +167,32 @@ async fn drive_until_finished(store: &mut AppStore, rx: &mut mpsc::UnboundedRece
     loop {
         let intent = next_intent(rx).await;
         let finished = matches!(intent, AppIntent::ApkInstallBatchFinished { .. });
+        assert!(store.state.apk_install_batch.as_ref().unwrap().is_running);
         store.dispatch(intent).await;
         if finished {
             return;
         }
     }
+}
+
+#[tokio::test]
+async fn successful_install_closes_the_panel_only_when_the_batch_finishes() {
+    let (repo, _started) = RecordingPackages::new(false);
+    let (mut store, mut rx, _directory) = store(repo, &["device-a"]);
+    store
+        .dispatch(AppIntent::InstallPackages(vec![PathBuf::from(
+            "/tmp/good.apk",
+        )]))
+        .await;
+
+    drive_until_finished(&mut store, &mut rx).await;
+
+    assert!(store.state.apk_install_batch.is_none());
+    assert!(store.state.status_message.contains("1 个全部成功"));
+    assert!(matches!(
+        next_intent(&mut rx).await,
+        AppIntent::LoadPackages(AppFilterType::All)
+    ));
 }
 
 #[tokio::test]
@@ -233,8 +254,8 @@ async fn batch_installs_sequentially_and_continues_after_failure() {
         .is_some_and(|error| error.contains("模拟安装失败")));
     assert!(store.state.status_message.contains("成功 2 个，失败 1 个"));
     assert!(matches!(
-        rx.try_recv(),
-        Ok(AppIntent::LoadPackages(AppFilterType::All))
+        next_intent(&mut rx).await,
+        AppIntent::LoadPackages(AppFilterType::All)
     ));
 }
 
@@ -345,13 +366,6 @@ async fn apk_and_apkm_files_share_one_batch_and_clean_extracted_splits() {
         calls[1].paths.clone()
     };
     assert!(extracted_paths.iter().all(|path| !path.exists()));
-    assert_eq!(
-        store
-            .state
-            .apk_install_batch
-            .as_ref()
-            .unwrap()
-            .success_count(),
-        2
-    );
+    assert!(store.state.apk_install_batch.is_none());
+    assert!(store.state.status_message.contains("2 个全部成功"));
 }

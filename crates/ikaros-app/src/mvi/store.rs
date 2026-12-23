@@ -189,9 +189,7 @@ impl AppStore {
             AppIntent::RemoveWirelessHistory(address) => self.on_remove_wireless_history(address),
             AppIntent::EnableWirelessMode => self.on_enable_wireless_mode(),
             AppIntent::CaptureScreenshot => self.on_capture_screenshot(),
-            AppIntent::StartScreenRecording { binary_path } => {
-                self.on_start_screen_recording(binary_path)
-            }
+            AppIntent::StartScreenRecording => self.on_start_screen_recording(),
             AppIntent::StopScreenRecording => self.on_stop_screen_recording(),
             AppIntent::ScreenRecordingFinished { serial, message } => {
                 self.on_screen_recording_finished(serial, message)

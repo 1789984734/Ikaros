@@ -35,10 +35,7 @@ fn test_device(serial: &str) -> ikaros_domain::Device {
 
 #[test]
 fn recording_options_are_headless_and_have_no_time_limit() {
-    let options = screen_recording_options(
-        "tools/scrcpy".into(),
-        Path::new("target/tmp/manual recording.mp4"),
-    );
+    let options = screen_recording_options(Path::new("target/tmp/manual recording.mp4"));
     let args = build_scrcpy_args("SERIAL", &options);
 
     assert!(args.contains(&"--no-window".into()));
@@ -69,11 +66,7 @@ async fn stopping_a_recording_marks_the_session_and_sends_the_signal() {
 async fn a_failed_launch_releases_the_recording_session() {
     let (mut store, mut rx) = test_store();
     store.state.devices.push(test_device("SERIAL"));
-    store
-        .dispatch(AppIntent::StartScreenRecording {
-            binary_path: "target/definitely-missing-scrcpy".into(),
-        })
-        .await;
+    store.dispatch(AppIntent::StartScreenRecording).await;
     assert!(store.state.screen_recording.is_some());
     assert!(!store.state.is_busy);
 
@@ -133,7 +126,8 @@ async fn test_live_manual_screen_recording() {
     };
     let directory = tempfile::tempdir().unwrap();
     let local_path = directory.path().join("manual.mp4");
-    let options = screen_recording_options(binary_path, &local_path);
+    let mut options = screen_recording_options(&local_path);
+    options.test_binary = Some(binary_path.into());
     let (stop_tx, stop_rx) = watch::channel(false);
     let recording =
         tokio::spawn(

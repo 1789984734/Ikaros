@@ -42,16 +42,15 @@
    - 首次连接失败或连接中断后，远程设备若连续离线 12 秒，Ikaros 会再次核对地址、连接 ID 与状态，仅断开仍离线的目标，避免 ADB 在代理或 fake-ip 环境下持续重试。此规则也适用于其他工具通过同一 ADB 服务连接的远程设备。USB 设备、等待授权或已恢复在线的设备不受影响。
    - 「设备概览」页的无线调试区域显示最近使用的连接地址，自动去重、最新在前，最多保留 8 条并在重启后恢复；点击历史地址回填输入框，再点击「连接」发起连接。
 
-2. **外部 Scrcpy 一键投屏**
-   - 直接调用本机官方 **scrcpy** 客户端（可自定义本体路径），投屏窗口由官方程序独立承载，天然支持音频、h265/av1、剪贴板与完整键鼠操控。
-   - 本体路径在「设置」页统一管理，支持手输，也可点击"浏览"按钮通过系统 Finder 原生文件夹选择器直接定位。
-   - scrcpy 本体路径修改后立即持久化（macOS 保存于 `~/Library/Application Support/Ikaros/config.json`），重启应用自动恢复。
+2. **内置 scrcpy 一键投屏**
+   - macOS 和 Windows 均内置官方 scrcpy 客户端、配套服务端与 adb。投屏和录屏直接使用随包工具，无需安装或选择外部程序。升级后会忽略旧版保存的 scrcpy 路径，保留设备参数和自定义标签。
+   - 设置页底部显示内置 scrcpy 版本。投屏在独立窗口中运行，支持音频、H.265、AV1、剪贴板与键鼠操控。
    - 可视化参数：分辨率上限、帧率、码率、视频编码、音频转发、屏幕常亮，一键传递给官方客户端。
    - 自定义参数输入框：任意 scrcpy 命令行参数以空格分隔透传（支持引号包裹含空格的路径），例如 `--new-display=1920x1080 --turn-screen-off`。
    - 输入自定义参数后点按「存为标签」，每个参数会单独保存为一个标签。点按标签可添加或移除对应参数，点按叉号可删除标签。悬停显示参数作用，支持 `-Sw` 等短参数组合。
    - 视频参数、行为开关和自定义参数按 ADB 设备序列号自动保存，切换设备或重启 Ikaros 时恢复，标签选中状态随自定义参数同步。
    - 检测到展锐 H.265 编码器连续报错并返回空输出时，自动用 H.265 重开当前设备的投屏一次，再次失败时切到 H.264。回退仅对当次投屏生效。
-   - 投屏页可展开常用参数对照表，按 scrcpy v5.1 官方文档整理，支持复制参数示例及打开对应官方文档。
+   - 投屏页可展开常用参数对照表，按 [scrcpy v5.2](https://github.com/Genymobile/scrcpy/releases/tag/v5.2) 官方文档整理，支持复制示例及打开对应文档。Android 17 及以上设备可用 `--new-display --vd-desktop-mode` 为虚拟显示屏启用桌面模式支持。
    - 支持多设备同时投屏，切换设备只更新当前选择并保留已有投屏窗口；新投屏通过「一键启动投屏」手动启动，切回已有会话的设备时复用原窗口，「停止当前设备投屏」只影响当前选中的设备。
 
 3. **ADB Sync 极速双向文件管理**
@@ -69,7 +68,8 @@
    - 一键启动应用、强行停止、清除数据、卸载应用、反向提取备份 APK 到本地。所有应用的右键菜单均提供卸载入口；系统应用显示“卸载（当前用户）”，只从设备当前用户移除，卸载成功后自动刷新列表。
    - 单击应用图标、应用名或行内空白启动应用，包名与版本名称保留点击复制。启动时解析当前用户的 Launcher 入口；系统设置优先打开设置首页，并兼容将 Launcher 配置为子页面的设备。无启动入口或启动被系统拒绝时显示失败原因。
    - 从 Windows 文件资源管理器或 macOS 访达将一个或多个 `.apk`、`.apkm` 文件拖入 Ikaros 窗口。悬停时可核对目标设备，松开后按顺序安装。扩展名不区分大小写，同一批次会忽略重复路径和其他格式的文件。
-   - 安装面板显示逐项进度和失败原因，可取消尚未开始的安装。单项失败不影响后续文件，成功后自动刷新应用列表。普通 APK 通过 ADB Sync 推送后调用 `pm install -r -t`，APKM 解出 `base.apk` 与分包后通过同一 `pm install-create / install-write / install-commit` 会话安装。
+   - 安装面板显示逐项进度，可取消尚未开始的安装。全部安装成功后面板自动关闭。有失败或取消的项目时，面板会保留，方便查看详情。单项失败不影响后续安装，只要有应用安装成功，批次结束后就会刷新应用列表。
+   - 普通 APK 通过 ADB Sync 推送后调用 `pm install -r -t`，APKM 解出 `base.apk` 与分包后通过同一 `pm install-create / install-write / install-commit` 会话安装。
 
 5. **Logcat 高性能日志流与搜索**
    - 结构化 threadtime 解析（时间戳、PID、TID、日志级别、Tag、正文）。
@@ -105,7 +105,7 @@
 ├── crates/ikaros-domain   # 核心业务实体与 Trait 契约（无外部框架依赖）
 ├── crates/ikaros-usecase  # 纯业务用例（用例调度与防腐层）
 ├── crates/ikaros-adb      # ADB TCP 通讯协议与底层实现
-└── crates/ikaros-app      # Slint 1.18 客户端 UI、MVI 状态机与外部 scrcpy 启动器
+└── crates/ikaros-app      # Slint 1.18 客户端 UI、MVI 状态机与内置 scrcpy 启动器
 ```
 
 ---
@@ -116,6 +116,8 @@
 ```bash
 cargo run --bin ikaros
 ```
+
+直接运行 Cargo 不会下载投屏工具。开发时若要测试投屏或录屏，请将对应平台分发包中的 `tools/scrcpy/` 完整复制到可执行文件旁（默认 `target/debug/tools/scrcpy/`）。macOS 分发包的工具位于 `Ikaros.app/Contents/Resources/tools/scrcpy/`。两个平台的打包脚本和应用内参数帮助共用 `crates/ikaros-app/scrcpy.version`。
 
 macOS 默认已启用基于 Metal 的 `femtovg-wgpu` 渲染器，以避免废弃 OpenGL 合成导致的窗口闪烁；如需诊断或对比，可使用同一版本分别切换 `femtovg-wgpu` 与软件渲染（`software`）运行：
 
@@ -157,13 +159,13 @@ cargo fmt --all -- --check
 
 脚本使用 `Cargo.lock` 仅构建 `aarch64-apple-darwin` 目标，并在解压验证时检查 Ikaros、adb 和 scrcpy 三个可执行文件均只包含 arm64 架构。首次构建需要联网，脚本会安装缺少的 Rust 编译目标，下载并校验官方工具包。后续构建会复用 `dist/.cache/` 中通过校验的下载文件。
 
-将 `dist/Ikaros-v<版本>-macOS-arm64-with-adb-scrcpy.zip` 整包发给收件人。ZIP 包含 `Ikaros.app` 和中文使用说明。应用内置 adb、scrcpy 5.1 及其配套的 Android 投屏服务端。收件人解压后即可使用，首次通过 USB 连接设备时需要在手机上开启 USB 调试并确认授权。
+将 `dist/Ikaros-v<版本>-macOS-arm64-with-adb-scrcpy.zip` 整包发给收件人。ZIP 包含 `Ikaros.app` 和中文使用说明。应用内置 adb、scrcpy 5.2 及其配套的 Android 投屏服务端。收件人解压后即可使用，首次通过 USB 连接设备时需要在手机上开启 USB 调试并确认授权。
 
 分发包使用本地签名，未经 Apple 公证。若首次打开时 macOS 提示无法验证开发者，收件人可按包内说明操作。
 
 ### 4. 在本机安装 macOS 应用程序（仅 Apple Silicon）
 
-项目自带一键打包脚本，会自动进行 Release 优化编译、生成 macOS 规范的 Retina 多分辨率图标（`AppIcon.icns`）并装配到系统应用程序：
+项目自带一键打包脚本，会自动进行 Release 优化编译、生成 macOS 规范的 Retina 多分辨率图标（`AppIcon.icns`）并安装含内置投屏工具的应用程序。首次打包需联网下载工具。
 ```bash
 ./scripts/build_app.sh
 ```
@@ -189,7 +191,7 @@ cargo fmt --all -- --check
 
 打包脚本会自动：
 1. 使用 `cargo-zigbuild` 编译针对 Windows 平台的 Release 优化版 `ikaros.exe`（GUI 子系统，无黑框控制台）；
-2. 自动集成官方配套的 Windows 版 `scrcpy` 与 `adb` 运行时套件（放置于 `tools/scrcpy/`）；
+2. 下载并校验官方配套的 Windows 版 `scrcpy` 与 `adb` 运行时套件（放置于 `tools/scrcpy/`）；
 3. 压缩生成完整的开箱即用 Zip 分发包：`dist/Ikaros-v<版本>-windows-x64.zip`。
 
 解压后直接双击 `ikaros.exe` 即可使用，对方电脑无需预先配置任何 Android SDK 或环境变量。
@@ -201,8 +203,8 @@ cargo fmt --all -- --check
 更新版本并通过 PR 合入 `main` 后，为合并提交创建并推送对应标签，例如：
 
 ```bash
-git tag -a v1.7.2 -m "Ikaros v1.7.2"
-git push origin v1.7.2
+git tag -a v1.7.3 -m "Ikaros v1.7.3"
+git push origin v1.7.3
 ```
 
 标签触发 `.github/workflows/release.yml`，分别构建 Windows x64 和 macOS Apple Silicon 版本。全部构建成功后，Workflow 自动创建同名 GitHub Release，并上传 `Ikaros-v<版本>-windows-x64.zip` 与 `Ikaros-v<版本>-macOS-arm64-with-adb-scrcpy.zip`。

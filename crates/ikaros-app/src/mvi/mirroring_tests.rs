@@ -43,14 +43,8 @@ fn store_with_client(
 
 fn options(path: &std::path::Path) -> ScrcpyLaunchOptions {
     ScrcpyLaunchOptions {
-        binary_path: path.to_string_lossy().into_owned(),
-        max_size: None,
-        max_fps: None,
-        bit_rate: None,
-        video_codec: None,
-        audio: false,
-        stay_awake: false,
-        extra_args: vec![],
+        test_binary: Some(path.to_path_buf()),
+        ..Default::default()
     }
 }
 

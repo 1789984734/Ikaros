@@ -378,6 +378,9 @@ impl AppStore {
         };
         self.state.status_message = message.clone();
         self.state.app_status_message = message;
+        if success == batch.items.len() {
+            self.on_dismiss_apk_install_panel();
+        }
         if success > 0 {
             let _ = self
                 .intent_sender

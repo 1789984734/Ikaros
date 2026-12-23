@@ -8,37 +8,14 @@ script_dir=$(cd "$(dirname "$0")" && pwd)
 notices_dir="$(dirname "$(dirname "$tools_dir")")/ThirdPartyNotices"
 
 # 校验值随版本更新，分别取自 scrcpy 的 doc/macos.md 和 app/deps/adb_macos.sh。
-scrcpy_version=v5.1
+scrcpy_version=$(<"$script_dir/../../crates/ikaros-app/scrcpy.version")
 release_url="https://github.com/Genymobile/scrcpy/releases/download/$scrcpy_version"
 scrcpy_package="scrcpy-macos-aarch64-$scrcpy_version"
 platform_tools_zip=platform-tools_r37.0.4-darwin.zip
 
-mkdir -p "$cache_dir" "$tools_dir" "$notices_dir"
-download_dir=$(mktemp -d "$cache_dir/.download.XXXXXXXX")
-trap 'rm -rf "$download_dir"' EXIT
-trap 'exit 1' HUP INT TERM
-
-matches_sha256() {
-    local hash
-    hash=$(shasum -a 256 < "$1") && [[ ${hash%% *} == "$2" ]]
-}
-
-cache_archive() {
-    local url=$1 expected=$2 filename=${1##*/}
-    if [[ -f "$cache_dir/$filename" ]] && matches_sha256 "$cache_dir/$filename" "$expected"; then
-        return
-    fi
-    echo "正在下载 $filename"
-    curl --fail --location --silent --show-error --retry 3 "$url" -o "$download_dir/$filename"
-    if ! matches_sha256 "$download_dir/$filename" "$expected"; then
-        echo "$filename 的 SHA-256 校验失败" >&2
-        return 1
-    fi
-    mv -f "$download_dir/$filename" "$cache_dir/$filename"
-}
-
-cache_archive "$release_url/$scrcpy_package.tar.gz" 7b7a3323ab4936bcfee60b4312c58406a8367339f528f5d3a0b871798a8eaa26
-cache_archive "https://dl.google.com/android/repository/$platform_tools_zip" afc79bd65189cd57bbd55ee86cecbf5ceac7df986eb44c089fe20b2797112045
+mkdir -p "$tools_dir" "$notices_dir"
+bash "$script_dir/../cache_archive.sh" "$cache_dir" "$release_url/$scrcpy_package.tar.gz" d17e8898825532316eb8b15fb1cd2a2c23059d621b1d5ff5918469c7b2ecf454
+bash "$script_dir/../cache_archive.sh" "$cache_dir" "https://dl.google.com/android/repository/$platform_tools_zip" afc79bd65189cd57bbd55ee86cecbf5ceac7df986eb44c089fe20b2797112045
 
 tar -xzf "$cache_dir/$scrcpy_package.tar.gz" -C "$work_dir"
 arm="$work_dir/$scrcpy_package"

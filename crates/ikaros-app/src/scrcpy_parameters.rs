@@ -1,4 +1,4 @@
-pub const DOCUMENTATION_VERSION: &str = "v5.1";
+pub const VERSION: &str = include_str!("../scrcpy.version").trim_ascii();
 pub const UNKNOWN_DESCRIPTION: &str = "暂未收录此参数的说明，请查阅所用 scrcpy 版本的官方文档。";
 
 pub struct ParameterHelp {
@@ -13,7 +13,7 @@ pub struct ParameterHelp {
 impl ParameterHelp {
     pub fn documentation_url(&self) -> String {
         format!(
-            "https://github.com/Genymobile/scrcpy/blob/{DOCUMENTATION_VERSION}/doc/{}",
+            "https://github.com/Genymobile/scrcpy/blob/{VERSION}/doc/{}",
             self.source
         )
     }
@@ -158,6 +158,14 @@ pub const PARAMETERS: &[ParameterHelp] = &[
         source: "virtual-display.md#new-display",
     },
     ParameterHelp {
+        name: "--vd-desktop-mode",
+        short: None,
+        takes_value: false,
+        example: "--new-display --vd-desktop-mode",
+        description: "允许 Android 17 及以上设备的虚拟显示屏进入桌面模式，应用可能以浮窗打开。不能与 --no-vd-system-decorations 同用。",
+        source: "virtual-display.md#desktop-mode",
+    },
+    ParameterHelp {
         name: "--vd-name",
         short: None,
         takes_value: true,
@@ -262,7 +270,22 @@ mod tests {
     }
 
     #[test]
-    fn vd_name_help_and_documentation_url_match_v5_1() {
+    fn desktop_mode_help_explains_the_conflict_and_links_to_the_bundled_docs() {
+        let param = PARAMETERS
+            .iter()
+            .find(|p| p.name == "--vd-desktop-mode")
+            .unwrap();
+        assert!(!param.takes_value);
+        assert_eq!(param.example, "--new-display --vd-desktop-mode");
+        assert!(describe_argument(param.name).contains("--no-vd-system-decorations"));
+        assert_eq!(
+            param.documentation_url(),
+            format!("https://github.com/Genymobile/scrcpy/blob/{VERSION}/doc/virtual-display.md#desktop-mode")
+        );
+    }
+
+    #[test]
+    fn vd_name_help_and_documentation_url_match_the_bundled_version() {
         let description = describe_argument("--vd-name=demo");
         assert_ne!(description, UNKNOWN_DESCRIPTION);
         assert!(description.contains("虚拟显示屏名称"));
@@ -272,7 +295,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             param.documentation_url(),
-            "https://github.com/Genymobile/scrcpy/blob/v5.1/doc/virtual-display.md#display-name"
+            format!("https://github.com/Genymobile/scrcpy/blob/{VERSION}/doc/virtual-display.md#display-name")
         );
     }
 }

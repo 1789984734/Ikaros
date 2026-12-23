@@ -1,4 +1,4 @@
-//! 外部官方 scrcpy 客户端的启动参数拼装与进程管理
+//! 内置 scrcpy 客户端的启动参数拼装与进程管理
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -13,7 +13,7 @@ pub const BIT_RATE_PRESETS: [&str; 4] = ["4M", "8M", "16M", "32M"];
 /// 视频编码预设, UI 下标 0 表示默认
 pub const VIDEO_CODECS: [&str; 3] = ["h264", "h265", "av1"];
 
-// Required operands in scrcpy v5.1. A separate operand may itself start with '-'.
+// Required operands in scrcpy. A separate operand may itself start with '-'.
 const LONG_OPTIONS_WITH_VALUE: &str = "angle audio-bit-rate audio-buffer audio-codec \
     audio-codec-options audio-encoder audio-source audio-output-buffer video-bit-rate \
     background-color camera-ar camera-facing camera-fps camera-id camera-size camera-zoom \
@@ -51,9 +51,10 @@ impl Default for ScrcpyPreferences {
 }
 
 impl ScrcpyPreferences {
-    pub fn launch_options(&self, binary_path: String) -> ScrcpyLaunchOptions {
+    pub fn launch_options(&self) -> ScrcpyLaunchOptions {
         ScrcpyLaunchOptions {
-            binary_path,
+            #[cfg(test)]
+            test_binary: None,
             max_size: numeric_preset(&MAX_SIZE_PRESETS, self.max_size_index as usize),
             max_fps: numeric_preset(&MAX_FPS_PRESETS, self.max_fps_index as usize),
             bit_rate: choice_preset(&BIT_RATE_PRESETS, self.bit_rate_index as usize),
@@ -66,10 +67,11 @@ impl ScrcpyPreferences {
 }
 
 /// 从 UI 收集的 scrcpy 启动配置 (None 表示省略对应命令行参数)
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ScrcpyLaunchOptions {
-    /// scrcpy 可执行文件路径或其所在目录
-    pub binary_path: String,
+    /// 只供进程生命周期测试注入替身，正式构建仅使用内置工具。
+    #[cfg(test)]
+    pub test_binary: Option<PathBuf>,
     pub max_size: Option<u16>,
     pub max_fps: Option<u16>,
     pub bit_rate: Option<String>,
@@ -276,53 +278,55 @@ pub fn build_scrcpy_args(serial: &str, options: &ScrcpyLaunchOptions) -> Vec<Str
     args
 }
 
-/// 启动官方 scrcpy 客户端子进程; 若同目录携带 adb 则通过 ADB 环境变量优先使用
+/// macOS 应用从资源目录加载工具，便携包和开发构建从可执行文件旁加载。
+fn tools_dir_for(executable: &Path) -> Option<PathBuf> {
+    let dir = executable.parent()?;
+    if cfg!(target_os = "macos") && dir.ends_with("Contents/MacOS") {
+        return Some(dir.parent()?.join("Resources/tools/scrcpy"));
+    }
+    Some(dir.join("tools/scrcpy"))
+}
+
+pub fn bundled_tool_dir() -> Option<PathBuf> {
+    tools_dir_for(&std::env::current_exe().ok()?)
+}
+
+fn bundled_command(dir: &Path) -> Result<tokio::process::Command, String> {
+    let client = dir.join(format!("scrcpy{}", std::env::consts::EXE_SUFFIX));
+    let adb = dir.join(format!("adb{}", std::env::consts::EXE_SUFFIX));
+    let server = dir.join("scrcpy-server");
+    for file in [&client, &adb, &server] {
+        if !file.is_file() {
+            return Err(format!(
+                "缺少内置工具 {}，请重新解压完整的 Ikaros 安装包",
+                file.file_name().unwrap_or_default().to_string_lossy()
+            ));
+        }
+    }
+    let mut cmd = tokio::process::Command::new(client);
+    cmd.env("ADB", adb).env("SCRCPY_SERVER_PATH", server);
+    Ok(cmd)
+}
+
+impl ScrcpyLaunchOptions {
+    fn command(&self) -> Result<tokio::process::Command, String> {
+        #[cfg(test)]
+        if let Some(binary) = &self.test_binary {
+            return Ok(tokio::process::Command::new(binary));
+        }
+        let dir = bundled_tool_dir().ok_or("无法定位 Ikaros 内置工具目录")?;
+        bundled_command(&dir)
+    }
+}
+
 pub async fn launch_scrcpy(
     serial: &str,
     options: &ScrcpyLaunchOptions,
 ) -> Result<tokio::process::Child, String> {
-    let mut bin = PathBuf::from(&options.binary_path);
-    if bin.is_dir() {
-        if bin.join("scrcpy.exe").is_file() {
-            bin = bin.join("scrcpy.exe");
-        } else if bin.join("scrcpy").is_file() {
-            bin = bin.join("scrcpy");
-        } else if cfg!(target_os = "windows") {
-            bin = bin.join("scrcpy.exe");
-        } else {
-            bin = bin.join("scrcpy");
-        }
-    } else if !bin.is_file() {
-        if let Some(with_exe) = (!bin.to_string_lossy().ends_with(".exe"))
-            .then(|| bin.with_extension("exe"))
-            .filter(|p| p.is_file())
-        {
-            bin = with_exe;
-        }
-    }
-    if !bin.is_file() {
-        return Err(format!(
-            "scrcpy 本体不存在或不可执行: {}",
-            options.binary_path
-        ));
-    }
-
-    let mut cmd = tokio::process::Command::new(&bin);
+    let mut cmd = options.command()?;
     cmd.args(build_scrcpy_args(serial, options));
     #[cfg(unix)]
     cmd.process_group(0);
-    if let Some(dir) = bin.parent().map(Path::to_path_buf) {
-        let bundled_adb = if dir.join("adb.exe").is_file() {
-            Some(dir.join("adb.exe"))
-        } else if dir.join("adb").is_file() {
-            Some(dir.join("adb"))
-        } else {
-            None
-        };
-        if let Some(adb) = bundled_adb {
-            cmd.env("ADB", &adb);
-        }
-    }
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     cmd.spawn().map_err(|e| format!("启动 scrcpy 失败: {}", e))
 }
@@ -331,9 +335,59 @@ pub async fn launch_scrcpy(
 mod tests {
     use super::*;
 
+    #[test]
+    fn bundled_tools_follow_the_executable_not_the_working_directory() {
+        let base = Path::new("安装 目录");
+        assert_eq!(
+            tools_dir_for(&base.join("ikaros.exe")),
+            Some(base.join("tools/scrcpy"))
+        );
+        #[cfg(target_os = "macos")]
+        assert_eq!(
+            tools_dir_for(&base.join("Ikaros.app/Contents/MacOS/ikaros")),
+            Some(base.join("Ikaros.app/Contents/Resources/tools/scrcpy"))
+        );
+    }
+
+    #[test]
+    fn command_requires_the_matching_bundled_client_adb_and_server() {
+        let bundle = tempfile::tempdir().unwrap();
+        let dir = bundle.path().join("内置 工具");
+        std::fs::create_dir(&dir).unwrap();
+        let client = dir.join(format!("scrcpy{}", std::env::consts::EXE_SUFFIX));
+        let adb = dir.join(format!("adb{}", std::env::consts::EXE_SUFFIX));
+        let server = dir.join("scrcpy-server");
+        for file in [&client, &adb, &server] {
+            let error = bundled_command(&dir).unwrap_err();
+            assert!(error.contains(file.file_name().unwrap().to_str().unwrap()));
+            std::fs::write(file, "test").unwrap();
+        }
+        let command = bundled_command(&dir).unwrap();
+        let cmd = command.as_std();
+        assert_eq!(cmd.get_program(), client);
+        let env: std::collections::HashMap<_, _> = cmd.get_envs().collect();
+        assert_eq!(env[std::ffi::OsStr::new("ADB")], Some(adb.as_os_str()));
+        assert_eq!(
+            env[std::ffi::OsStr::new("SCRCPY_SERVER_PATH")],
+            Some(server.as_os_str())
+        );
+    }
+
+    #[test]
+    fn desktop_mode_is_opt_in_and_does_not_consume_the_next_option() {
+        let mut options = ScrcpyPreferences::default().launch_options();
+        assert!(!build_scrcpy_args("device", &options)
+            .iter()
+            .any(|arg| arg == "--vd-desktop-mode"));
+        options.extra_args = parse_extra_args("--new-display --vd-desktop-mode --video-codec=h265");
+        assert!(options.uses_h265_video());
+        options.use_h264();
+        assert_eq!(options.extra_args, ["--new-display", "--vd-desktop-mode"]);
+    }
+
     fn sample_options() -> ScrcpyLaunchOptions {
         ScrcpyLaunchOptions {
-            binary_path: "/Users/demo/scrcpy/scrcpy".to_string(),
+            test_binary: None,
             max_size: Some(1280),
             max_fps: Some(60),
             bit_rate: Some("8M".to_string()),

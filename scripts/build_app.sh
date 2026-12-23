@@ -33,6 +33,13 @@ rm -rf "$APP_DIR"
 bash "$ROOT_DIR/scripts/macos/prepare_bundle.sh" "$APP_DIR"
 install -m 755 "$ROOT_DIR/target/$target/release/ikaros" "$APP_DIR/Contents/MacOS/ikaros"
 
+# 投屏与录屏始终使用和分发包一致的内置客户端、服务端和 adb。
+work_dir=$(mktemp -d "$DIST_DIR/.macos-tools.XXXXXXXX")
+trap 'rm -rf "$work_dir"' EXIT
+bash "$ROOT_DIR/scripts/macos/bundle_tools.sh" "$APP_DIR/Contents/Resources/tools/scrcpy" "$work_dir" "$DIST_DIR/.cache"
+codesign --force --sign - --timestamp=none "$APP_DIR"
+codesign --verify --deep --strict --all-architectures "$APP_DIR"
+
 # 3. 生成可双击快速启动的终端脚本（作为轻量替代方案）
 echo "🔗 生成辅助启动脚本..."
 cat << 'EOF' > "$DIST_DIR/启动Ikaros.command"

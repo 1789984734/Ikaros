@@ -128,7 +128,7 @@ fn glass_save_preserves_broken_config_and_flushes_last_change_on_exit() {
     assert!(glass.get_save_failed());
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "broken");
 
-    std::fs::write(&path, r#"{"scrcpy_path":"tools"}"#).unwrap();
+    std::fs::write(&path, r#"{"default_download_dir":"tools"}"#).unwrap();
     for value in [80., 33., 56.] {
         glass.set_transparency(value);
         glass.invoke_preview();
@@ -139,7 +139,7 @@ fn glass_save_preserves_broken_config_and_flushes_last_change_on_exit() {
     assert!(!glass.get_save_failed());
     assert_eq!(config.glass_transparency, Some(56));
     assert_eq!(config.glass_blur, Some(7));
-    assert_eq!(config.scrcpy_path.as_deref(), Some("tools"));
+    assert_eq!(config.default_download_dir.as_deref(), Some("tools"));
 }
 
 #[test]

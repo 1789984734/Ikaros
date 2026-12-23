@@ -230,6 +230,7 @@ fn windows_dialogs_keep_the_backdrop_and_restore_page_on_close() {
     window.set_size(slint::PhysicalSize::new(850, 550));
     let page = render_alpha(&window);
     app.set_apk_install_visible(true);
+    app.set_apk_install_running(true);
     let panel = render_alpha(&window);
     assert!(!ui.get_modal());
     assert!(panel(405, 140) > page(405, 140));
@@ -238,7 +239,10 @@ fn windows_dialogs_keep_the_backdrop_and_restore_page_on_close() {
     assert!(ui.get_modal());
     assert!(drag(425, 180) > drag(425, 140) && drag(425, 180) < 255);
     app.set_apk_drag_hover(false);
-    app.set_apk_install_visible(false);
+    crate::apk_install_ui::apply(&ui, &crate::AppViewState::default());
+    assert!(!app.get_apk_install_visible());
+    assert!(!app.get_apk_install_running());
+    assert_eq!(render_alpha(&window)(405, 140), page(405, 140));
     app.set_json_extractor_visible(true);
     let json = render_alpha(&window);
     assert!(ui.get_modal());
@@ -798,7 +802,7 @@ fn unavailable_font_falls_back_and_saving_preserves_other_preferences() {
     let settings = app_config::update_at(&path, |config| {
         config.ui_font = Some("Unavailable".into());
         config.code_font = Some("Courier".into());
-        config.scrcpy_path = Some("saved".into());
+        config.default_download_dir = Some("saved".into());
     });
     let (ui, _window) = font_settings_window(&path, vec!["Courier".into(), "Menlo".into()]);
     let fonts = ui.global::<Fonts>();
@@ -808,7 +812,7 @@ fn unavailable_font_falls_back_and_saving_preserves_other_preferences() {
     let saved = app_config::load_from(&path);
     assert_eq!(saved.ui_font.as_deref(), Some("Menlo"));
     assert_eq!(saved.code_font.as_deref(), Some("Courier"));
-    assert_eq!(saved.scrcpy_path, settings.scrcpy_path);
+    assert_eq!(saved.default_download_dir, settings.default_download_dir);
     std::fs::write(&path, "invalid").unwrap();
     fonts.invoke_select(FontRole::Code, "".into());
     assert_eq!(fonts.get_output_family(), fonts.get_default_code());
@@ -881,7 +885,7 @@ fn font_sizes_are_restored_and_clamped_without_losing_other_preferences() {
         config.ui_font = Some("Courier".into());
         config.ui_font_size = Some(i32::MAX);
         config.code_font_size = Some(-1);
-        config.scrcpy_path = Some("saved".into());
+        config.default_download_dir = Some("saved".into());
     });
     let (ui, _window) = font_settings_window(&path, vec!["Courier".into()]);
     let fonts = ui.global::<Fonts>();
@@ -893,7 +897,7 @@ fn font_sizes_are_restored_and_clamped_without_losing_other_preferences() {
     assert_eq!(saved.ui_font_size, Some(fonts.get_ui_range().minimum));
     assert_eq!(saved.code_font_size, Some(fonts.get_code_range().maximum));
     assert_eq!(saved.ui_font.as_deref(), Some("Courier"));
-    assert_eq!(saved.scrcpy_path.as_deref(), Some("saved"));
+    assert_eq!(saved.default_download_dir.as_deref(), Some("saved"));
     std::fs::write(&path, "broken").unwrap();
     fonts.invoke_resize(FontRole::Code, 15);
     assert_eq!(fonts.get_code_size(), 15);

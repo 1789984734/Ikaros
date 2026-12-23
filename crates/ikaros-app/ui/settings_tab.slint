@@ -1,6 +1,6 @@
 import { Slider, Switch } from "std-widgets.slint";
 import { App } from "app_state.slint";
-import { Button, LineEdit, Segments } from "controls.slint";
+import { Button, Segments } from "controls.slint";
 import { FontPicker } from "font-picker.slint";
 import { Appearance, Fonts, FontRole, Glass, WindowMaterial, Theme, PageScroll, Surface, Heading, Caption } from "theme.slint";
 
@@ -158,25 +158,6 @@ export component SettingsTab inherits PageScroll {
     }
 
     PreferencesGroup {
-        title: "Scrcpy 投屏";
-        glyph: @image-url("icons/display.svg");
-        HorizontalLayout {
-            spacing: 10px;
-            LineEdit {
-                text <=> App.scrcpy_path;
-                placeholder-text: "输入 scrcpy 可执行文件或所在目录";
-                edited => { App.scrcpy_path_changed(); }
-            }
-            Button {
-                text: "浏览…";
-                glyph: @image-url("icons/folder.svg");
-                clicked => { App.browse_scrcpy_path(); }
-            }
-        }
-        Caption { text: "路径更改后自动保存。投屏参数标签单独保存在 scrcpy_tags.json 中。"; }
-    }
-
-    PreferencesGroup {
         title: "Logcat 本地记录";
         glyph: @image-url("icons/logs.svg");
         HorizontalLayout {
@@ -223,7 +204,7 @@ export component SettingsTab inherits PageScroll {
             alignment: center;
             spacing: 3px;
             Heading { text: "Ikaros"; }
-            Caption { text: "版本 " + App.app_version; }
+            Caption { text: "版本 " + App.app_version + "  ·  内置 scrcpy " + App.scrcpy_version; }
         }
     }
 }
