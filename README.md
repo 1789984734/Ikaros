@@ -203,8 +203,8 @@ cargo fmt --all -- --check
 更新版本并通过 PR 合入 `main` 后，为合并提交创建并推送对应标签，例如：
 
 ```bash
-git tag -a v1.7.2 -m "Ikaros v1.7.2"
-git push origin v1.7.2
+git tag -a v1.7.3 -m "Ikaros v1.7.3"
+git push origin v1.7.3
 ```
 
 标签触发 `.github/workflows/release.yml`，分别构建 Windows x64 和 macOS Apple Silicon 版本。全部构建成功后，Workflow 自动创建同名 GitHub Release，并上传 `Ikaros-v<版本>-windows-x64.zip` 与 `Ikaros-v<版本>-macOS-arm64-with-adb-scrcpy.zip`。
