@@ -24,6 +24,10 @@ pub enum AppIntent {
     RefreshDevices,
     /// 收到设备列表变化（如热插拔或初次拉取成功）
     DevicesUpdated(Vec<Device>),
+    /// 手动刷新时，即使设备状态未变化也重新读取详情
+    DevicesRefreshed(Vec<Device>),
+    /// 当前 ADB 监听通道中断，后续服务可能重用传输 ID
+    DeviceTrackingLost,
     /// 用户在界面上选中了某台设备
     SelectDevice(usize),
     /// 加载指定设备的详情信息

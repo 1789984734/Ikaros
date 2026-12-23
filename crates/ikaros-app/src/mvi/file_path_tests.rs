@@ -95,6 +95,7 @@ fn store(
         model: None,
         product: None,
         device: None,
+        is_usb: false,
         transport_id: None,
     }];
     (store, rx)

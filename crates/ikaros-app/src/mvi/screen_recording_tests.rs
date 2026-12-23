@@ -28,6 +28,7 @@ fn test_device(serial: &str) -> ikaros_domain::Device {
         product: None,
         model: Some("Test".into()),
         device: None,
+        is_usb: false,
         transport_id: None,
     }
 }

@@ -58,6 +58,7 @@ fn identifier_state() -> crate::mvi::state::AppViewState {
             product: None,
             model: Some("Test".into()),
             device: None,
+            is_usb: false,
             transport_id: None,
         })
         .collect();
@@ -684,6 +685,7 @@ fn device_context_menu_copies_the_clicked_serial_without_switching_devices() {
         product: None,
         model: Some("Pixel 8 Pro".into()),
         device: None,
+        is_usb: false,
         transport_id: None,
     });
     state.selected_device_idx = 0;

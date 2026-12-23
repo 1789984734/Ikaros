@@ -43,6 +43,9 @@ pub struct Device {
     pub model: Option<String>,
     /// 设备名 (如 husky)
     pub device: Option<String>,
+    /// ADB 在设备列表中明确标记了 USB 连接
+    #[serde(default)]
+    pub is_usb: bool,
     /// 传输 ID (transport id)
     pub transport_id: Option<String>,
 }
