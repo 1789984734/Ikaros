@@ -1,7 +1,7 @@
-Ikaros · macOS 通用版
+Ikaros · macOS Apple Silicon 版（arm64）
 
 安装与打开
-解压 ZIP，将 Ikaros.app 拖入「应用程序」，双击打开。Apple 芯片和 Intel 芯片的 Mac 都使用这个应用。应用已内置 adb 和 scrcpy。
+此版本仅适用于搭载 Apple 芯片的 Mac。解压 ZIP，将 Ikaros.app 拖入「应用程序」，双击打开。应用已内置 adb 和 scrcpy。
 
 首次连接与投屏
 1. 在 Android 设备上开启「开发者选项」中的「USB 调试」。

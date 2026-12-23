@@ -46,7 +46,7 @@ jobs:
           if-no-files-found: error
 
   macos:
-    name: macOS Universal
+    name: macOS Apple Silicon (arm64)
     runs-on: macos-latest
     steps:
       - name: Checkout
@@ -59,7 +59,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: macos-package
-          path: dist/Ikaros-v*-macOS-universal-with-adb-scrcpy.zip
+          path: dist/Ikaros-v*-macOS-arm64-with-adb-scrcpy.zip
           if-no-files-found: error
 
   release:
@@ -90,7 +90,7 @@ jobs:
         run: |
           version="${RELEASE_TAG#v}"
           windows_package="artifacts/windows/Ikaros-v${version}-windows-x64.zip"
-          macos_package="artifacts/macos/Ikaros-v${version}-macOS-universal-with-adb-scrcpy.zip"
+          macos_package="artifacts/macos/Ikaros-v${version}-macOS-arm64-with-adb-scrcpy.zip"
           test -f "$windows_package"
           test -f "$macos_package"
           gh release create "$RELEASE_TAG" "$windows_package" "$macos_package" \

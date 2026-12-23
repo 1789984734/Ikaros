@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -e
 
+if [[ $(uname -s) != Darwin || $(uname -m) != arm64 ]]; then
+    echo "本地安装仅支持 Apple 芯片的 Mac。" >&2
+    exit 1
+fi
+
 # 获取项目根目录
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 DIST_DIR="$ROOT_DIR/dist"
@@ -12,8 +17,9 @@ echo "🚀 开始打包 macOS 应用程序: $APP_NAME"
 echo "=================================================="
 
 # 1. 编译 Release 优化版本
-echo "📦 正在编译 Release 版本 (ikaros)..."
-cargo build --release --bin ikaros --manifest-path "$ROOT_DIR/Cargo.toml"
+echo "📦 正在编译 Apple Silicon (arm64) Release 版本..."
+target=aarch64-apple-darwin
+cargo build --release --target "$target" --bin ikaros --manifest-path "$ROOT_DIR/Cargo.toml"
 
 # 2. 装配应用程序目录、元数据、图标与可执行文件
 echo "📁 正在装配应用程序..."
@@ -25,7 +31,7 @@ if [[ ! -f "$icon" || "$ROOT_DIR/assets/icon_1024.png" -nt "$icon" ||
 fi
 rm -rf "$APP_DIR"
 bash "$ROOT_DIR/scripts/macos/prepare_bundle.sh" "$APP_DIR"
-install -m 755 "$ROOT_DIR/target/release/ikaros" "$APP_DIR/Contents/MacOS/ikaros"
+install -m 755 "$ROOT_DIR/target/$target/release/ikaros" "$APP_DIR/Contents/MacOS/ikaros"
 
 # 3. 生成可双击快速启动的终端脚本（作为轻量替代方案）
 echo "🔗 生成辅助启动脚本..."
