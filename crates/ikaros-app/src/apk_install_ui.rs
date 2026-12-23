@@ -5,9 +5,10 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 pub fn apply(ui: &AppWindow, state: &AppViewState) {
     let app = ui.global::<App>();
     let Some(batch) = state.apk_install_batch.as_ref() else {
-        let items: Vec<ApkInstallItemData> = Vec::new();
         app.set_apk_install_visible(false);
-        app.set_apk_install_items(ModelRc::from(std::rc::Rc::new(VecModel::from(items))));
+        app.set_apk_install_running(false);
+        app.set_apk_install_cancel_requested(false);
+        app.set_apk_install_items(ModelRc::default());
         return;
     };
 
@@ -22,10 +23,8 @@ pub fn apply(ui: &AppWindow, state: &AppViewState) {
         }
     } else if cancelled > 0 {
         "应用安装已取消".to_string()
-    } else if failed > 0 {
-        "应用批量安装完成".to_string()
     } else {
-        "应用安装全部成功".to_string()
+        "应用批量安装完成".to_string()
     };
     let summary = if cancelled > 0 {
         format!("共 {total} 个 · 成功 {success} · 失败 {failed} · 取消 {cancelled}")

@@ -230,6 +230,7 @@ fn windows_dialogs_keep_the_backdrop_and_restore_page_on_close() {
     window.set_size(slint::PhysicalSize::new(850, 550));
     let page = render_alpha(&window);
     app.set_apk_install_visible(true);
+    app.set_apk_install_running(true);
     let panel = render_alpha(&window);
     assert!(!ui.get_modal());
     assert!(panel(405, 140) > page(405, 140));
@@ -238,7 +239,10 @@ fn windows_dialogs_keep_the_backdrop_and_restore_page_on_close() {
     assert!(ui.get_modal());
     assert!(drag(425, 180) > drag(425, 140) && drag(425, 180) < 255);
     app.set_apk_drag_hover(false);
-    app.set_apk_install_visible(false);
+    crate::apk_install_ui::apply(&ui, &crate::AppViewState::default());
+    assert!(!app.get_apk_install_visible());
+    assert!(!app.get_apk_install_running());
+    assert_eq!(render_alpha(&window)(405, 140), page(405, 140));
     app.set_json_extractor_visible(true);
     let json = render_alpha(&window);
     assert!(ui.get_modal());
