@@ -18,7 +18,9 @@ cargo build --release --bin ikaros --manifest-path "$ROOT_DIR/Cargo.toml"
 # 2. 装配应用程序目录、元数据、图标与可执行文件
 echo "📁 正在装配应用程序..."
 icon="$ROOT_DIR/assets/AppIcon.icns"
-if [[ ! -f "$icon" || "$ROOT_DIR/assets/icon_1024.png" -nt "$icon" || "$ROOT_DIR/scripts/generate_icon.py" -nt "$icon" ]]; then
+if [[ ! -f "$icon" || "$ROOT_DIR/assets/icon_1024.png" -nt "$icon" ||
+      "$ROOT_DIR/scripts/generate_icon.py" -nt "$icon" ||
+      "$ROOT_DIR/scripts/macos/render_iconset.swift" -nt "$icon" ]]; then
     python3 "$ROOT_DIR/scripts/generate_icon.py"
 fi
 rm -rf "$APP_DIR"

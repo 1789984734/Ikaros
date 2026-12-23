@@ -167,7 +167,7 @@ cargo fmt --all -- --check
 ./scripts/build_app.sh
 ```
 
-图标采用深蓝底色与冰蓝飞翼造型。`assets/icon_1024.png` 是唯一主图，打包时会在主图或生成脚本更新后自动重新生成多分辨率图标包；也可手动运行 `python3 scripts/generate_icon.py`。
+图标采用深蓝底色与冰蓝飞翼造型。`assets/icon_1024.png` 是唯一主图。本机安装脚本会在主图或生成脚本更新后调用 Swift 和 AppKit，将蓝色底板对齐到 macOS 图标网格。也可运行 `python3 scripts/generate_icon.py` 手动生成图标包。发布脚本直接使用仓库中的 `assets/AppIcon.icns`，更新图标时请一并提交此文件。
 
 构建完成后产物位于：
 - **应用程序目录**：`/Applications/Ikaros.app`
