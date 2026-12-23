@@ -39,6 +39,8 @@ mod mirroring;
 mod package_store;
 #[path = "performance.rs"]
 mod performance;
+#[path = "remote_devices.rs"]
+mod remote_devices;
 #[path = "screen_recording.rs"]
 mod screen_recording;
 #[path = "terminal_store.rs"]
@@ -53,6 +55,7 @@ pub struct AppStore {
     app_usecases: Arc<AppUseCases>,
     logcat_usecases: Arc<LogcatUseCases>,
     intent_sender: UnboundedSender<AppIntent>,
+    offline_remotes: HashMap<String, remote_devices::OfflineWatch>,
     /// 投屏进程的停止信号；设备与 PID 的对应关系由 ViewState 统一维护。
     scrcpy_stop_txs: HashMap<u32, watch::Sender<bool>>,
     screen_recording_stop_tx: Option<watch::Sender<bool>>,
@@ -106,6 +109,7 @@ impl AppStore {
             app_usecases,
             logcat_usecases,
             intent_sender,
+            offline_remotes: HashMap::new(),
             scrcpy_stop_txs: HashMap::new(),
             screen_recording_stop_tx: None,
             mirroring_monitor: mirroring::MirroringMonitorConfig::default(),
@@ -169,7 +173,13 @@ impl AppStore {
 
             // 设备与概览、无线、快捷工具
             AppIntent::RefreshDevices => self.on_refresh_devices(),
-            AppIntent::DevicesUpdated(devices) => self.on_devices_updated(devices),
+            AppIntent::DevicesUpdated(devices) => self.on_devices_updated(devices, false),
+            AppIntent::DevicesRefreshed(devices) => self.on_devices_updated(devices, true),
+            AppIntent::DeviceTrackingLost => {
+                self.offline_remotes.clear();
+                self.state.status_message = "ADB 设备监听已断开，正在自动重连...".into();
+                self.state.is_busy = false;
+            }
             AppIntent::SelectDevice(index) => self.on_select_device(index),
             AppIntent::LoadDeviceDetail(serial) => self.on_load_device_detail(serial),
             AppIntent::DeviceDetailLoaded(detail) => self.on_device_detail_loaded(detail),

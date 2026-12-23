@@ -135,6 +135,7 @@ impl AdbClient {
         let mut product = None;
         let mut model = None;
         let mut device_name = None;
+        let mut is_usb = false;
         let mut transport_id = None;
 
         for part in parts {
@@ -143,6 +144,7 @@ impl AdbClient {
                     "product" => product = Some(val.to_string()),
                     "model" => model = Some(val.to_string()),
                     "device" => device_name = Some(val.to_string()),
+                    "usb" => is_usb = true,
                     "transport_id" => transport_id = Some(val.to_string()),
                     _ => {}
                 }
@@ -155,6 +157,7 @@ impl AdbClient {
             product,
             model,
             device: device_name,
+            is_usb,
             transport_id,
         })
     }
@@ -279,18 +282,50 @@ impl AdbClient {
         }
     }
 
-    /// 连接一台已开启无线调试的远程设备，返回 ADB Server 的描述文本
-    pub(crate) async fn connect_remote_raw(&self, address: &str) -> Result<String, DomainError> {
-        let mut stream = self.connect().await?;
-        Self::write_request(&mut stream, &format!("host:connect:{}", address)).await?;
-        Self::read_length_prefixed_string(&mut stream).await
+    async fn host_query(&self, command: &str, limit: Duration) -> Result<String, DomainError> {
+        timeout(limit, async {
+            let mut stream = self.connect().await?;
+            Self::write_request(&mut stream, command).await?;
+            Self::read_length_prefixed_string(&mut stream).await
+        })
+        .await
+        .map_err(|_| DomainError::AdbConnectionFailed("等待 ADB 服务响应超时".into()))?
     }
 
-    /// 断开一台远程无线设备，返回 ADB Server 的描述文本
+    /// OKAY 只说明 ADB 处理了请求，连接失败的原因也会放在正文里。
+    pub(crate) async fn connect_remote_raw(&self, address: &str) -> Result<String, DomainError> {
+        let response = self
+            .host_query(&format!("host:connect:{address}"), Duration::from_secs(15))
+            .await?;
+        let message = response.trim();
+        if message.starts_with("connected to ") || message.starts_with("already connected to ") {
+            Ok(response)
+        } else if message.starts_with("failed to authenticate to ") {
+            Err(DomainError::DeviceUnauthorized)
+        } else {
+            Err(DomainError::AdbConnectionFailed(message.into()))
+        }
+    }
+
+    /// ADB 把空地址解释为断开所有远程设备。
     pub(crate) async fn disconnect_remote_raw(&self, address: &str) -> Result<String, DomainError> {
-        let mut stream = self.connect().await?;
-        Self::write_request(&mut stream, &format!("host:disconnect:{}", address)).await?;
-        Self::read_length_prefixed_string(&mut stream).await
+        let address = address.trim();
+        if address.is_empty() {
+            return Err(DomainError::AdbConnectionFailed(
+                "未指定要断开的设备".into(),
+            ));
+        }
+        let response = self
+            .host_query(
+                &format!("host:disconnect:{address}"),
+                Duration::from_secs(5),
+            )
+            .await?;
+        if response.trim().starts_with("disconnected ") {
+            Ok(response)
+        } else {
+            Err(DomainError::AdbConnectionFailed(response.trim().into()))
+        }
     }
 
     /// 让 USB 设备重启 adbd 并进入 TCP 无线模式
@@ -431,9 +466,9 @@ impl AdbClient {
 impl DeviceRepository for AdbClient {
     /// 获取当前所有设备
     async fn list_devices(&self) -> Result<Vec<Device>, DomainError> {
-        let mut stream = self.connect().await?;
-        Self::write_request(&mut stream, "host:devices-l").await?;
-        let response = Self::read_length_prefixed_string(&mut stream).await?;
+        let response = self
+            .host_query("host:devices-l", Duration::from_secs(5))
+            .await?;
 
         let devices = response
             .lines()
@@ -450,13 +485,19 @@ impl DeviceRepository for AdbClient {
         let mut stream = self.connect().await?;
         Self::write_request(&mut stream, "host:track-devices-l").await?;
 
+        // ADB 每次重试 TCP 握手都可能重复推送完全相同的离线列表。
+        let mut previous = None;
         loop {
             match Self::read_length_prefixed_string(&mut stream).await {
                 Ok(content) => {
+                    if previous.as_ref() == Some(&content) {
+                        continue;
+                    }
                     let devices: Vec<Device> = content
                         .lines()
                         .filter_map(Self::parse_device_line)
                         .collect();
+                    previous = Some(content);
                     if tx.send(devices).is_err() {
                         debug!("监听设备信道已关闭，停止 track_devices 循环");
                         break;

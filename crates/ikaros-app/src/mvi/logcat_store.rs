@@ -46,11 +46,10 @@ impl AppStore {
     }
 
     pub(super) fn on_start_logcat_stream(&mut self) {
-        let serial = self.state.current_serial();
-        if serial == "未连接" {
+        let Some(device) = self.state.online_device() else {
             return;
-        }
-
+        };
+        let serial = device.serial.clone();
         self.stop_logcat_stream();
         let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
         self.logcat_stop_tx = Some(stop_tx);

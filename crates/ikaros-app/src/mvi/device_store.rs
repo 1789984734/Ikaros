@@ -1,7 +1,46 @@
 use super::{AppIntent, AppStore};
+use ikaros_domain::{Device, DeviceStatus};
+use ikaros_usecase::DeviceUseCases;
 use std::sync::Arc;
 use std::time::Duration;
+use tokio::sync::mpsc::UnboundedSender;
 use tracing::error;
+
+fn waiting_for_authorization(status: &DeviceStatus) -> bool {
+    matches!(status, DeviceStatus::Unauthorized)
+        || matches!(status, DeviceStatus::Unknown(value) if value == "authorizing")
+}
+
+async fn connect_wireless(
+    usecases: Arc<DeviceUseCases>,
+    tx: UnboundedSender<AppIntent>,
+    address: String,
+) {
+    let result = usecases.connect_remote(&address).await;
+    // 监听暂时中断时也要发现由失败握手留下的 offline 连接。
+    let mut status = None;
+    if let Ok(devices) = usecases.get_devices().await {
+        status = devices
+            .iter()
+            .find(|device| device.serial == address)
+            .map(|device| device.status.clone());
+        let _ = tx.send(AppIntent::DevicesUpdated(devices));
+    }
+    let message = match result {
+        _ if status.as_ref().is_some_and(waiting_for_authorization) => {
+            format!("请在设备 {address} 上确认调试授权")
+        }
+        _ if status == Some(DeviceStatus::Offline) => {
+            format!("无线连接失败，{address} 持续离线将自动断开")
+        }
+        Ok(text) => format!("无线连接成功: {}", text.trim()),
+        Err(e) => format!("无线连接失败: {e}"),
+    };
+    let _ = tx.send(AppIntent::SetStatusMessage {
+        message,
+        is_busy: false,
+    });
+}
 
 impl AppStore {
     pub(super) fn on_refresh_devices(&mut self) {
@@ -13,7 +52,7 @@ impl AppStore {
         tokio::spawn(async move {
             match usecases.get_devices().await {
                 Ok(devices) => {
-                    let _ = tx.send(AppIntent::DevicesUpdated(devices));
+                    let _ = tx.send(AppIntent::DevicesRefreshed(devices));
                 }
                 Err(e) => {
                     error!("刷新设备失败: {}", e);
@@ -26,33 +65,60 @@ impl AppStore {
         });
     }
 
-    pub(super) fn on_devices_updated(&mut self, devices: Vec<ikaros_domain::Device>) {
-        let previous_serial = self.state.current_serial();
-        self.state.devices = devices;
-        self.state.is_busy = false;
-        self.state.selected_device_idx = self
-            .state
-            .devices
-            .iter()
-            .position(|device| device.serial == previous_serial)
+    pub(super) fn on_devices_updated(&mut self, devices: Vec<Device>, refresh: bool) {
+        self.watch_offline_remotes(&devices);
+        let previous = self.state.current_device();
+        let index = previous
+            .and_then(|old| devices.iter().position(|d| d.serial == old.serial))
             .unwrap_or(0);
-
-        if self.state.devices.is_empty() {
-            self.state.selected_device_detail = None;
-            self.state.status_message = "未检测到任何连接的 Android 设备".to_string();
-        } else {
-            let serial = self.state.devices[self.state.selected_device_idx]
-                .serial
-                .clone();
-            self.state.status_message = format!("已连接 {} 台设备", self.state.devices.len());
-            let _ = self.intent_sender.send(AppIntent::LoadDeviceDetail(serial));
+        let changed = match (previous, devices.get(index)) {
+            (Some(old), Some(new)) => {
+                old.serial != new.serial
+                    || old.transport_id != new.transport_id
+                    || old.status != new.status
+            }
+            (None, None) => false,
+            _ => true,
+        };
+        self.state.devices = devices;
+        self.state.selected_device_idx = index;
+        // 其他设备的离线通知不应打断当前操作或反复查询当前设备。
+        if !changed && !refresh {
+            return;
         }
-        if previous_serial != self.state.current_serial() {
+        self.state.is_busy = false;
+        if changed {
+            self.stop_logcat_stream();
             self.state.selected_device_detail = None;
             self.reset_file_navigation();
             self.state.app_list.clear();
             self.reset_performance_device();
         }
+        self.request_selected_detail();
+    }
+
+    fn request_selected_detail(&mut self) {
+        let Some(device) = self.state.current_device() else {
+            self.state.status_message = "未检测到任何连接的 Android 设备".into();
+            return;
+        };
+        let serial = &device.serial;
+        self.state.status_message = match &device.status {
+            DeviceStatus::Device => {
+                let _ = self
+                    .intent_sender
+                    .send(AppIntent::LoadDeviceDetail(serial.clone()));
+                format!("已连接 {serial}")
+            }
+            status if waiting_for_authorization(status) => {
+                format!("请在设备 {serial} 上确认调试授权")
+            }
+            DeviceStatus::Offline if self.offline_remotes.contains_key(serial) => {
+                format!("远程设备 {serial} 离线，持续离线将自动断开")
+            }
+            DeviceStatus::Offline => format!("设备 {serial} 离线"),
+            _ => format!("设备 {serial} 暂不可用"),
+        };
     }
 
     pub(super) fn on_select_device(&mut self, index: usize) {
@@ -71,8 +137,11 @@ impl AppStore {
                 self.reset_file_navigation();
                 self.reset_performance_device();
             }
-            let serial = self.state.devices[index].serial.clone();
-            let _ = self.intent_sender.send(AppIntent::LoadDeviceDetail(serial));
+            self.request_selected_detail();
+            if self.state.online_device().is_none() {
+                self.state.is_busy = false;
+                return;
+            }
             let _ = self
                 .intent_sender
                 .send(AppIntent::BrowseDirectory("/sdcard".to_string()));
@@ -86,6 +155,13 @@ impl AppStore {
     }
 
     pub(super) fn on_load_device_detail(&mut self, serial: String) {
+        if self
+            .state
+            .online_device()
+            .is_none_or(|device| device.serial != serial)
+        {
+            return;
+        }
         self.state.is_busy = true;
         self.state.status_message = format!("正在读取设备 [{}] 详情...", serial);
 
@@ -108,7 +184,11 @@ impl AppStore {
     }
 
     pub(super) fn on_device_detail_loaded(&mut self, detail: ikaros_domain::DeviceDetail) {
-        if detail.serial != self.state.current_serial() {
+        if self
+            .state
+            .online_device()
+            .is_none_or(|device| device.serial != detail.serial)
+        {
             return;
         }
         let msg = format!("已连接: {} ({})", detail.model, detail.serial);
@@ -140,6 +220,9 @@ impl AppStore {
             self.start_performance();
         } else {
             self.stop_performance();
+        }
+        if self.state.online_device().is_none() {
+            return;
         }
         if tab == 2 && self.state.file_list.is_empty() {
             let path = self.state.current_dir.clone();
@@ -174,17 +257,7 @@ impl AppStore {
         self.state.status_message = format!("正在连接无线设备 {}...", address);
         let usecases = Arc::clone(&self.device_usecases);
         let tx = self.intent_sender.clone();
-        tokio::spawn(async move {
-            let message = match usecases.connect_remote(&address).await {
-                Ok(text) => format!("无线连接成功: {}", text.trim()),
-                Err(e) => format!("无线连接失败: {}", e),
-            };
-            let _ = tx.send(AppIntent::SetStatusMessage {
-                message,
-                is_busy: false,
-            });
-            let _ = tx.send(AppIntent::RefreshDevices);
-        });
+        tokio::spawn(connect_wireless(usecases, tx, address));
     }
 
     pub(super) fn on_wireless_disconnect(&mut self, address: String) {
@@ -259,15 +332,7 @@ impl AppStore {
                     // adbd 重启需要几秒才能接受连接
                     tokio::time::sleep(Duration::from_secs(3)).await;
                     let address = format!("{}:5555", wifi_ip);
-                    let message = match usecases.connect_remote(&address).await {
-                        Ok(text) => format!("无线模式已开启: {}", text.trim()),
-                        Err(e) => format!("已切换无线模式，但回连 {} 失败: {}（可在手机上确认无线调试端口后手动连接）", address, e),
-                    };
-                    let _ = tx.send(AppIntent::SetStatusMessage {
-                        message,
-                        is_busy: false,
-                    });
-                    let _ = tx.send(AppIntent::RefreshDevices);
+                    connect_wireless(usecases, tx, address).await;
                 }
                 Err(e) => {
                     let _ = tx.send(AppIntent::SetStatusMessage {

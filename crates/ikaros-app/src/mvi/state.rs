@@ -261,6 +261,11 @@ impl AppViewState {
         self.devices.get(self.selected_device_idx)
     }
 
+    pub fn online_device(&self) -> Option<&Device> {
+        self.current_device()
+            .filter(|device| device.status == ikaros_domain::DeviceStatus::Device)
+    }
+
     /// 获取当前选中设备的序列号
     pub fn current_serial(&self) -> String {
         self.current_device()

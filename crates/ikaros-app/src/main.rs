@@ -271,10 +271,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
                 if !announce_disconnected {
                     announce_disconnected = true;
-                    let _ = tx.send(AppIntent::SetStatusMessage {
-                        message: "ADB 设备监听已断开，正在自动重连...".into(),
-                        is_busy: false,
-                    });
+                    let _ = tx.send(AppIntent::DeviceTrackingLost);
                 }
                 tokio::time::sleep(Duration::from_secs(2)).await;
             }

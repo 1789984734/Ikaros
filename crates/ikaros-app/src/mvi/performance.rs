@@ -25,7 +25,7 @@ impl AppStore {
         if self.state.performance.is_running || self.state.active_tab != 6 {
             return;
         }
-        if self.state.current_device().is_none() {
+        if self.state.online_device().is_none() {
             self.state.performance.message = "请连接并选择一台设备".into();
             return;
         }
@@ -78,7 +78,7 @@ impl AppStore {
     }
 
     pub(super) fn load_performance_packages(&mut self) {
-        if self.state.current_device().is_none() || !self.state.performance.packages.is_empty() {
+        if self.state.online_device().is_none() || !self.state.performance.packages.is_empty() {
             return;
         }
         if self

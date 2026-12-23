@@ -38,7 +38,8 @@
    - 实时读取设备品牌、型号、Android 系统版本、API 级别、CPU 架构、电池状态与屏幕分辨率。
    - 设备概览显示 Wi-Fi IP、本机 Wi-Fi MAC 与蓝牙 MAC，点按数值即可复制；Wi-Fi MAC 为当前连接使用的地址（可能是随机地址），系统未提供的地址显示“无法获取”。
    - 快捷工具：一键截取屏幕（PNG）、通过 scrcpy 手动开始/停止录制屏幕（MP4，不限定时长）、生成 Bug 报告（ZIP），产物统一保存到 `~/Downloads/Ikaros/`。
-   - 无线调试：输入 `IP:端口` 远程连接设备，支持断开连接与一键让设备端开启 TCP/IP 模式（`tcpip 5555`）后改为无线连接。
+   - 无线调试：输入 `IP:端口` 或 `域名:端口` 远程连接设备，支持断开连接与一键让设备端开启 TCP/IP 模式（`tcpip 5555`）后改为无线连接。
+   - 首次连接失败或连接中断后，远程设备若连续离线 12 秒，Ikaros 会再次核对地址、连接 ID 与状态，仅断开仍离线的目标，避免 ADB 在代理或 fake-ip 环境下持续重试。此规则也适用于其他工具通过同一 ADB 服务连接的远程设备。USB 设备、等待授权或已恢复在线的设备不受影响。
    - 「设备概览」页的无线调试区域显示最近使用的连接地址，自动去重、最新在前，最多保留 8 条并在重启后恢复；点击历史地址回填输入框，再点击「连接」发起连接。
 
 2. **外部 Scrcpy 一键投屏**
@@ -200,8 +201,8 @@ cargo fmt --all -- --check
 更新版本并通过 PR 合入 `main` 后，为合并提交创建并推送对应标签，例如：
 
 ```bash
-git tag -a v1.7.1 -m "Ikaros v1.7.1"
-git push origin v1.7.1
+git tag -a v1.7.2 -m "Ikaros v1.7.2"
+git push origin v1.7.2
 ```
 
 标签触发 `.github/workflows/release.yml`，分别构建 Windows x64 和 macOS Apple Silicon 版本。全部构建成功后，Workflow 自动创建同名 GitHub Release，并上传 `Ikaros-v<版本>-windows-x64.zip` 与 `Ikaros-v<版本>-macOS-arm64-with-adb-scrcpy.zip`。
