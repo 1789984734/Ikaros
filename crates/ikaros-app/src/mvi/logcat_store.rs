@@ -21,31 +21,28 @@ impl AppStore {
         self.state.is_logcat_streaming = false;
     }
 
-    /// 重新根据过滤条件计算展示日志
-    pub(super) fn recompute_display_logs(&mut self) {
-        let level_filter = self.state.log_level_filter;
-        let query = crate::mvi::log_query::LogQuery::parse(&self.state.log_search_query);
+    // 仅在筛选条件变化时回看完整历史。流式追加只检查本批仍在历史中的新行。
+    fn recompute_display_logs(&mut self) {
+        self.state.display_logs.clear();
+        self.append_matching_logs(self.logs_ring_buffer.len());
+    }
 
-        let filtered: Vec<LogEntry> = self
+    fn append_matching_logs(&mut self, count: usize) {
+        let level = self.state.log_level_filter;
+        let query = crate::mvi::log_query::LogQuery::parse(&self.state.log_search_query);
+        let matches = self
             .logs_ring_buffer
             .iter()
             .rev()
-            .filter(|e| {
-                if let Some(min_level) = level_filter {
-                    if e.level < min_level {
-                        return false;
-                    }
-                }
-                query.matches(e)
-            })
-            .take(DISPLAY_LOG_LIMIT)
-            .cloned()
-            .collect();
-
-        // 恢复时间升序
-        let mut list = filtered;
-        list.reverse();
-        self.state.display_logs = list;
+            .take(count)
+            .filter(|entry| level.is_none_or(|min| entry.level >= min) && query.matches(entry))
+            .take(DISPLAY_LOG_LIMIT);
+        let visible = &mut self.state.display_logs;
+        let retained = visible.len();
+        visible.extend(matches.cloned());
+        visible[retained..].reverse();
+        let excess = visible.len().saturating_sub(DISPLAY_LOG_LIMIT);
+        visible.drain(..excess);
     }
 
     pub(super) fn on_start_logcat_stream(&mut self) {
@@ -123,13 +120,25 @@ impl AppStore {
         if generation != self.logcat_generation || !self.state.is_logcat_streaming {
             return;
         }
+        let incoming = entries.len();
+        let mut expired = 0;
         for entry in entries {
             if self.logs_ring_buffer.len() == LOG_HISTORY_LIMIT {
-                self.logs_ring_buffer.pop_front();
+                let removed = self.logs_ring_buffer.pop_front().unwrap();
+                // 完全相同的两行仍是不同事件，按共享记录的身份淘汰。
+                if self
+                    .state
+                    .display_logs
+                    .get(expired)
+                    .is_some_and(|row| Arc::ptr_eq(row, &removed))
+                {
+                    expired += 1;
+                }
             }
-            self.logs_ring_buffer.push_back(entry);
+            self.logs_ring_buffer.push_back(Arc::new(entry));
         }
-        self.recompute_display_logs();
+        self.state.display_logs.drain(..expired);
+        self.append_matching_logs(incoming);
     }
 
     pub(super) fn on_logcat_stream_ended(&mut self, generation: u64, error: Option<String>) {
@@ -356,7 +365,7 @@ impl AppStore {
     }
 }
 
-fn export_logs(logs: &[LogEntry], path: &std::path::Path) -> Result<(), std::io::Error> {
+fn export_logs(logs: &[Arc<LogEntry>], path: &std::path::Path) -> Result<(), std::io::Error> {
     let mut output = String::new();
     for log in logs {
         output.push_str(&format!(

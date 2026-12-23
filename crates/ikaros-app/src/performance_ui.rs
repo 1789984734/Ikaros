@@ -151,8 +151,7 @@ fn is_custom_package_candidate(input: &str) -> bool {
     !input.is_empty() && input.is_ascii() && !input.chars().any(char::is_whitespace)
 }
 
-pub fn apply(ui: &AppWindow, state: &AppViewState) {
-    let performance = &state.performance;
+pub fn apply(ui: &AppWindow, performance: &crate::mvi::state::PerformanceState) {
     let sample = performance.history.back().cloned().unwrap_or_default();
     ui.global::<App>()
         .set_performance_running(performance.is_running);

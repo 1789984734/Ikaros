@@ -159,7 +159,7 @@ pub struct AppViewState {
     pub apk_install_batch: Option<ApkInstallBatch>,
 
     /// 当前展示在界面上的匹配日志行（最多展示最新 300 条避免 UI 绘制过载）
-    pub display_logs: Vec<LogEntry>,
+    pub display_logs: Vec<Arc<LogEntry>>,
     /// 日志级别筛选
     pub log_level_filter: Option<LogLevel>,
     /// 关键词搜索过滤

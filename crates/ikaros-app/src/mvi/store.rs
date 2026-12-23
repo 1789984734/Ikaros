@@ -59,7 +59,7 @@ pub struct AppStore {
     mirroring_monitor: mirroring::MirroringMonitorConfig,
     logcat_stop_tx: Option<watch::Sender<bool>>,
     /// Full history stays in the store and is never copied into UI snapshots.
-    logs_ring_buffer: VecDeque<LogEntry>,
+    logs_ring_buffer: VecDeque<Arc<LogEntry>>,
     logcat_generation: u64,
     log_recorder: LogRecorder,
     performance_usecases: Arc<PerformanceUseCases>,
@@ -556,6 +556,54 @@ mod tests {
             .await;
         assert_eq!(store.state.display_logs.len(), 1);
         assert_eq!(store.state.display_logs[0].message, "16000");
+    }
+
+    #[tokio::test]
+    async fn incremental_log_filters_expire_each_duplicate_only_when_it_leaves_history() {
+        let mut store = log_store();
+        store.state.is_logcat_streaming = true;
+        store.on_set_log_level_filter(Some(ikaros_domain::LogLevel::Error));
+        let mut entries = vec![log_entry(16_000), log_entry(16_000)];
+        entries.resize_with(LOG_HISTORY_LIMIT, || log_entry(0));
+        store.on_log_entries_received(0, entries);
+        assert_eq!(store.state.display_logs.len(), 2);
+        let previous = store.state.clone();
+        store.on_log_entries_received(0, vec![log_entry(1)]);
+        assert_eq!(store.state.display_logs.len(), 1);
+        assert!(Arc::ptr_eq(
+            &store.state.display_logs[0],
+            &previous.display_logs[1]
+        ));
+        store.on_log_entries_received(0, vec![log_entry(2)]);
+        assert!(store.state.display_logs.is_empty());
+        assert_eq!(previous.display_logs.len(), 2);
+        store.on_set_log_level_filter(None);
+        assert_eq!(store.state.display_logs.len(), DISPLAY_LOG_LIMIT);
+        assert_eq!(store.state.display_logs.last().unwrap().message, "2");
+    }
+
+    #[tokio::test]
+    async fn incremental_logs_match_a_full_scan_after_filter_changes_and_oversized_batches() {
+        let mut store = log_store();
+        store.state.is_logcat_streaming = true;
+        store.on_set_log_search_query("message:7".into());
+        for count in [0, 5, 303, 4096, LOG_HISTORY_LIMIT + 7, 1, 500] {
+            store.on_log_entries_received(0, (0..count).map(log_entry).collect());
+            let expected = store
+                .logs_ring_buffer
+                .iter()
+                .rev()
+                .filter(|entry| entry.message.contains('7'))
+                .take(DISPLAY_LOG_LIMIT)
+                .map(|entry| &entry.message)
+                .collect::<Vec<_>>();
+            assert!(store
+                .state
+                .display_logs
+                .iter()
+                .map(|entry| &entry.message)
+                .eq(expected.into_iter().rev()));
+        }
     }
 
     #[tokio::test]

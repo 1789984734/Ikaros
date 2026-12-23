@@ -146,28 +146,28 @@ cargo fmt --all -- --check
 
 格式门禁由本地开发流程和 Agent 强制执行，不依赖 GitHub Actions 或其他 CI 服务。门禁不设置 baseline 或忽略列表，新增代码必须全部符合规范；Agent 开发约定同时记录在根目录 `AGENTS.md`。
 
-### 3. 生成可分发的 macOS 通用 ZIP
+### 3. 生成可分发的 macOS ZIP（仅 Apple Silicon）
 
-在装有 Xcode Command Line Tools 和 rustup 管理的 Rust 工具链的 Mac 上，从项目根目录运行以下命令。
+请使用搭载 Apple 芯片的 Mac，安装 Xcode Command Line Tools 和 rustup 管理的 Rust 工具链后，从项目根目录运行以下命令。
 
 ```bash
 ./scripts/build_macos_dist.sh
 ```
 
-脚本使用 `Cargo.lock` 构建 Apple 芯片和 Intel 两个架构的 Release 版本，并使用仓库中已生成的图标。首次构建需要联网，脚本会安装缺少的 Rust 编译目标，下载并校验官方工具包。后续构建会复用 `dist/.cache/` 中通过校验的下载文件。
+脚本使用 `Cargo.lock` 仅构建 `aarch64-apple-darwin` 目标，并在解压验证时检查 Ikaros、adb 和 scrcpy 三个可执行文件均只包含 arm64 架构。首次构建需要联网，脚本会安装缺少的 Rust 编译目标，下载并校验官方工具包。后续构建会复用 `dist/.cache/` 中通过校验的下载文件。
 
-将 `dist/Ikaros-v<版本>-macOS-universal-with-adb-scrcpy.zip` 整包发给收件人。ZIP 包含 `Ikaros.app` 和中文使用说明。应用内置 adb、scrcpy 5.1 及其配套的 Android 投屏服务端。收件人解压后即可使用，首次通过 USB 连接设备时需要在手机上开启 USB 调试并确认授权。
+将 `dist/Ikaros-v<版本>-macOS-arm64-with-adb-scrcpy.zip` 整包发给收件人。ZIP 包含 `Ikaros.app` 和中文使用说明。应用内置 adb、scrcpy 5.1 及其配套的 Android 投屏服务端。收件人解压后即可使用，首次通过 USB 连接设备时需要在手机上开启 USB 调试并确认授权。
 
 分发包使用本地签名，未经 Apple 公证。若首次打开时 macOS 提示无法验证开发者，收件人可按包内说明操作。
 
-### 4. 在本机安装 macOS 应用程序 (.app)
+### 4. 在本机安装 macOS 应用程序（仅 Apple Silicon）
 
 项目自带一键打包脚本，会自动进行 Release 优化编译、生成 macOS 规范的 Retina 多分辨率图标（`AppIcon.icns`）并装配到系统应用程序：
 ```bash
 ./scripts/build_app.sh
 ```
 
-图标采用深蓝底色与冰蓝飞翼造型。`assets/icon_1024.png` 是唯一主图，打包时会在主图或生成脚本更新后自动重新生成多分辨率图标包；也可手动运行 `python3 scripts/generate_icon.py`。
+图标采用深蓝底色与冰蓝飞翼造型。`assets/icon_1024.png` 是唯一主图。本机安装脚本会在主图或生成脚本更新后调用 Swift 和 AppKit，将蓝色底板对齐到 macOS 图标网格。也可运行 `python3 scripts/generate_icon.py` 手动生成图标包。发布脚本直接使用仓库中的 `assets/AppIcon.icns`，更新图标时请一并提交此文件。
 
 构建完成后产物位于：
 - **应用程序目录**：`/Applications/Ikaros.app`
@@ -204,4 +204,4 @@ git tag -a v1.7.1 -m "Ikaros v1.7.1"
 git push origin v1.7.1
 ```
 
-标签触发 `.github/workflows/release.yml`，分别在 Ubuntu 和 macOS Runner 上构建两个平台。全部构建成功后，Workflow 自动创建同名 GitHub Release，并上传 `Ikaros-v<版本>-windows-x64.zip` 与 `Ikaros-v<版本>-macOS-universal-with-adb-scrcpy.zip`。
+标签触发 `.github/workflows/release.yml`，分别构建 Windows x64 和 macOS Apple Silicon 版本。全部构建成功后，Workflow 自动创建同名 GitHub Release，并上传 `Ikaros-v<版本>-windows-x64.zip` 与 `Ikaros-v<版本>-macOS-arm64-with-adb-scrcpy.zip`。
