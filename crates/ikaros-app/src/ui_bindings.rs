@@ -291,6 +291,12 @@ pub fn bind_all(app: &AppWindow, tx: UnboundedSender<AppIntent>) {
     }
     {
         let tx = tx.clone();
+        app.global::<App>().on_disconnect_current_device(move || {
+            let _ = tx.send(AppIntent::DisconnectCurrentDevice);
+        });
+    }
+    {
+        let tx = tx.clone();
         app.global::<App>()
             .on_remove_wireless_history(move |address| {
                 let _ = tx.send(AppIntent::RemoveWirelessHistory(address.to_string()));

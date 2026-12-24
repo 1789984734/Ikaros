@@ -18,7 +18,7 @@ impl Drop for OfflineWatch {
     }
 }
 
-fn is_remote_address(serial: &str) -> bool {
+pub(crate) fn is_remote_address(serial: &str) -> bool {
     if let Ok(addr) = serial.parse::<SocketAddr>() {
         return addr.port() != 0;
     }
@@ -39,8 +39,12 @@ fn is_remote_address(serial: &str) -> bool {
             })
 }
 
+pub(crate) fn is_remote_device(device: &Device) -> bool {
+    !device.is_usb && is_remote_address(&device.serial)
+}
+
 fn offline_remote(device: &Device) -> bool {
-    device.status == DeviceStatus::Offline && !device.is_usb && is_remote_address(&device.serial)
+    device.status == DeviceStatus::Offline && is_remote_device(device)
 }
 
 impl AppStore {

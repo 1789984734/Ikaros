@@ -321,3 +321,105 @@ async fn failed_verification_never_triggers_a_disconnect() {
     );
     assert!(result.unwrap_err().to_string().contains("busy"));
 }
+
+#[test]
+fn can_disconnect_current_requires_non_usb_remote_address() {
+    let remote = device(REMOTE, DeviceStatus::Device);
+    let offline_remote = device(REMOTE, DeviceStatus::Offline);
+    let mut usb_with_remote_name = device(REMOTE, DeviceStatus::Device);
+    usb_with_remote_name.is_usb = true;
+    let mut usb = device("USB123", DeviceStatus::Device);
+    usb.is_usb = true;
+
+    let mut view = crate::mvi::AppViewState {
+        devices: vec![usb, usb_with_remote_name, remote.clone(), offline_remote],
+        selected_device_idx: 0,
+        ..Default::default()
+    };
+    assert!(!view.can_disconnect_current());
+    view.selected_device_idx = 1;
+    assert!(!view.can_disconnect_current());
+    view.selected_device_idx = 2;
+    assert!(view.can_disconnect_current());
+    view.selected_device_idx = 3;
+    assert!(view.can_disconnect_current());
+    view.devices = vec![device("emulator-5554", DeviceStatus::Device)];
+    assert!(!view.can_disconnect_current());
+    view.devices.clear();
+    assert!(!view.can_disconnect_current());
+}
+
+#[tokio::test]
+async fn disconnect_current_device_disconnects_captured_target_and_refreshes() {
+    let (adb, server) = fake_adb().await;
+    let (mut store, mut rx, _dir) = store(adb).await;
+    let mut usb = device("USB123", DeviceStatus::Device);
+    usb.is_usb = true;
+    store.state.devices = vec![usb, device(REMOTE, DeviceStatus::Device)];
+    store.state.selected_device_idx = 1;
+
+    store.dispatch(AppIntent::DisconnectCurrentDevice).await;
+    assert!(store.state.is_busy);
+    store.state.selected_device_idx = 0;
+
+    respond(
+        &server,
+        &format!("host:disconnect:{REMOTE}"),
+        &format!("disconnected {REMOTE}"),
+    )
+    .await;
+    let message = rx.recv().await.unwrap();
+    let refresh = rx.recv().await.unwrap();
+    assert!(matches!(
+        &message,
+        AppIntent::SetStatusMessage { message, is_busy: false } if message.contains("已断开")
+    ));
+    assert!(matches!(refresh, AppIntent::RefreshDevices));
+    store.dispatch(message).await;
+    assert!(!store.state.is_busy);
+    store.dispatch(refresh).await;
+    assert!(store.state.is_busy);
+
+    respond(&server, "host:devices-l", "").await;
+    let updated = rx.recv().await.unwrap();
+    store.dispatch(updated).await;
+    assert!(store.state.devices.is_empty());
+    assert_eq!(store.state.current_serial(), "未连接");
+    assert!(!store.state.is_busy);
+    assert!(!store.state.can_disconnect_current());
+}
+
+#[tokio::test]
+async fn disconnect_rejects_usb_and_non_remote_targets_without_adb_requests() {
+    let (adb, server) = fake_adb().await;
+    let (mut store, _rx, _dir) = store(adb).await;
+    let mut usb = device("USB123", DeviceStatus::Device);
+    usb.is_usb = true;
+    store.state.devices = vec![usb, device("emulator-5554", DeviceStatus::Device)];
+    store.state.selected_device_idx = 0;
+
+    store.dispatch(AppIntent::DisconnectCurrentDevice).await;
+    assert!(store.state.status_message.contains("USB"));
+    assert!(!store.state.is_busy);
+
+    store.state.selected_device_idx = 1;
+    store.dispatch(AppIntent::DisconnectCurrentDevice).await;
+    assert!(store.state.status_message.contains("无线地址"));
+    assert!(!store.state.is_busy);
+
+    store
+        .dispatch(AppIntent::WirelessDisconnect("USB123".into()))
+        .await;
+    assert!(store.state.status_message.contains("仅支持断开"));
+    assert!(!store.state.is_busy);
+
+    store
+        .dispatch(AppIntent::WirelessDisconnect("  ".into()))
+        .await;
+    assert!(store.state.status_message.contains("请输入"));
+    assert!(!store.state.is_busy);
+
+    assert!(timeout(Duration::from_millis(50), server.accept())
+        .await
+        .is_err());
+}

@@ -95,7 +95,7 @@ component WirelessPanel inherits Surface {
                 clicked => { App.wireless_connect(App.wireless_address); }
             }
             Button {
-                text: "断开";
+                text: "断开此地址";
                 enabled: !App.is_busy && App.wireless_address != "";
                 clicked => { App.wireless_disconnect(App.wireless_address); }
             }

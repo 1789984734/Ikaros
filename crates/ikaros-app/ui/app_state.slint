@@ -10,6 +10,7 @@ export global App {
     in property <[DeviceItemData]> device_list: [];
     in-out property <int> selected_device_index: 0;
     in property <string> current_serial: "未连接";
+    in property <bool> can_disconnect_current: false;
     in property <string> device_model: "未知";
     in property <string> device_brand: "未知";
     in property <string> device_android_version: "未知";
@@ -151,6 +152,7 @@ export global App {
     callback shell_history_down();
     callback wireless_connect(string);
     callback wireless_disconnect(string);
+    callback disconnect_current_device();
     callback remove_wireless_history(string);
     callback enable_wireless_mode();
     callback capture_screenshot();

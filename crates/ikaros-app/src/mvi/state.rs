@@ -272,4 +272,9 @@ impl AppViewState {
             .map(|d| d.serial.clone())
             .unwrap_or_else(|| "未连接".to_string())
     }
+
+    pub fn can_disconnect_current(&self) -> bool {
+        self.current_device()
+            .is_some_and(super::store::remote_devices::is_remote_device)
+    }
 }

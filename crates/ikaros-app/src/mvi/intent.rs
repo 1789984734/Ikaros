@@ -208,6 +208,8 @@ pub enum AppIntent {
     WirelessConnect(String),
     /// 断开一台远程无线设备
     WirelessDisconnect(String),
+    /// 断开当前选中的远程无线设备
+    DisconnectCurrentDevice,
     /// 从最近连接中删除指定地址
     RemoveWirelessHistory(String),
     /// 将当前 USB 设备切换到 TCP 无线模式并自动回连
