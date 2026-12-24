@@ -263,9 +263,15 @@ impl AppStore {
     pub(super) fn on_wireless_disconnect(&mut self, address: String) {
         let address = address.trim().to_string();
         if address.is_empty() {
+            self.state.status_message = "请输入要断开的无线地址 (IP:端口)".into();
+            return;
+        }
+        if !super::remote_devices::is_remote_address(&address) {
+            self.state.status_message = "仅支持断开无线设备地址（IP:端口）".into();
             return;
         }
         self.state.is_busy = true;
+        self.state.status_message = format!("正在断开 {address}...");
         let usecases = Arc::clone(&self.device_usecases);
         let tx = self.intent_sender.clone();
         tokio::spawn(async move {
@@ -279,6 +285,25 @@ impl AppStore {
             });
             let _ = tx.send(AppIntent::RefreshDevices);
         });
+    }
+
+    pub(super) fn on_disconnect_current_device(&mut self) {
+        if self.state.is_busy {
+            return;
+        }
+        let Some(device) = self.state.current_device() else {
+            self.state.status_message = "当前没有可断开的设备".into();
+            return;
+        };
+        if device.is_usb {
+            self.state.status_message = "USB 设备不支持通过 ADB 断开，请断开数据线".into();
+            return;
+        }
+        if !super::remote_devices::is_remote_device(device) {
+            self.state.status_message = "当前设备不是可断开的无线地址".into();
+            return;
+        }
+        self.on_wireless_disconnect(device.serial.clone());
     }
 
     pub(super) fn on_remove_wireless_history(&mut self, address: String) {

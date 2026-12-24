@@ -41,6 +41,9 @@ export component AppWindow inherits Window {
         inset: 8px, sidebar-width: 218px, radius: 24px, trailing: 24px,
         top: 17px, toolbar-width: 196px, toolbar-height: 36px,
     };
+    private property <string> disconnect-tooltip: App.can_disconnect_current
+        ? "断开当前无线设备"
+        : "仅无线设备可断开；USB 设备请断开数据线";
     title: "Ikaros";
     default-font-family: Fonts.ui-family;
     default-font-size: Theme.body-size;
@@ -112,6 +115,17 @@ export component AppWindow inherits Window {
                         min-width: 0px;
                         horizontal-stretch: 1;
                         Tooltip { text: @markdown("\{parent.text}"); }
+                    }
+                    Button {
+                        width: 30px;
+                        height: 30px;
+                        y: (parent.height - self.height) / 2;
+                        flat: true;
+                        enabled: App.can_disconnect_current && !App.is_busy;
+                        glyph: @image-url("icons/link-off.svg");
+                        accessible-label: "断开当前设备";
+                        clicked => { App.disconnect_current_device(); }
+                        Tooltip { text: @markdown("\{root.disconnect-tooltip}"); }
                     }
                     Rectangle {
                         width: 1px;

@@ -641,6 +641,62 @@ fn sidebar_copies_available_identifiers_for_the_selected_device() {
 }
 
 #[test]
+fn toolbar_disconnect_button_targets_current_remote_device_and_respects_busy() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = AppWindow::new().unwrap();
+    let (tx, mut intents) = tokio::sync::mpsc::unbounded_channel();
+    crate::ui_bindings::bind_all(&ui, tx);
+    let mut usb = ikaros_domain::Device {
+        serial: "USB-SERIAL-123".into(),
+        status: ikaros_domain::DeviceStatus::Device,
+        product: None,
+        model: Some("USB Phone".into()),
+        device: None,
+        is_usb: true,
+        transport_id: None,
+    };
+    let remote = ikaros_domain::Device {
+        serial: "192.0.2.10:5555".into(),
+        is_usb: false,
+        model: Some("Wireless Phone".into()),
+        ..usb.clone()
+    };
+    usb.transport_id = Some("1".into());
+    let mut state = crate::AppViewState {
+        devices: vec![usb, remote],
+        selected_device_idx: 1,
+        ..Default::default()
+    };
+    crate::apply_common_state(&ui, &state);
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(1120, 740));
+    render(&window);
+
+    let app = ui.global::<App>();
+    assert!(app.get_can_disconnect_current());
+    click(ui.window(), 1031., 35., PointerEventButton::Left);
+    assert!(matches!(
+        intents.try_recv(),
+        Ok(crate::AppIntent::DisconnectCurrentDevice)
+    ));
+
+    state.is_busy = true;
+    crate::apply_common_state(&ui, &state);
+    render(&window);
+    click(ui.window(), 1031., 35., PointerEventButton::Left);
+    assert!(intents.try_recv().is_err());
+
+    state.is_busy = false;
+    state.selected_device_idx = 0;
+    crate::apply_common_state(&ui, &state);
+    render(&window);
+    assert!(!app.get_can_disconnect_current());
+    click(ui.window(), 1031., 35., PointerEventButton::Left);
+    assert!(intents.try_recv().is_err());
+}
+
+#[test]
 fn device_context_menu_copies_the_clicked_serial_without_switching_devices() {
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();

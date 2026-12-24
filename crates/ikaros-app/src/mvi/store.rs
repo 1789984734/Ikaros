@@ -40,7 +40,7 @@ mod package_store;
 #[path = "performance.rs"]
 mod performance;
 #[path = "remote_devices.rs"]
-mod remote_devices;
+pub(crate) mod remote_devices;
 #[path = "screen_recording.rs"]
 mod screen_recording;
 #[path = "terminal_store.rs"]
@@ -186,6 +186,7 @@ impl AppStore {
             AppIntent::SwitchTab(tab) => self.on_switch_tab(tab),
             AppIntent::WirelessConnect(address) => self.on_wireless_connect(address),
             AppIntent::WirelessDisconnect(address) => self.on_wireless_disconnect(address),
+            AppIntent::DisconnectCurrentDevice => self.on_disconnect_current_device(),
             AppIntent::RemoveWirelessHistory(address) => self.on_remove_wireless_history(address),
             AppIntent::EnableWirelessMode => self.on_enable_wireless_mode(),
             AppIntent::CaptureScreenshot => self.on_capture_screenshot(),

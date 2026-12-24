@@ -472,6 +472,7 @@ fn apply_common_state(ui: &AppWindow, state: &AppViewState) {
         .set_scrcpy_using_fallback(state.is_using_h264_fallback());
 
     let app = ui.global::<App>();
+    app.set_can_disconnect_current(state.can_disconnect_current());
     apk_install_ui::apply(ui, state);
     if !app
         .get_wireless_history()
