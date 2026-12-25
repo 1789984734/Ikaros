@@ -219,8 +219,11 @@ export component LineEdit inherits Rectangle {
     in property <string> font-family;
     in property <length> font-size: Theme.body-size;
     in property <image> glyph;
+    in property <bool> history-navigation: false;
     callback edited(string);
     callback accepted(string);
+    callback history-up();
+    callback history-down();
     forward-focus: input;
 
     min-width: 0px;
@@ -278,6 +281,20 @@ export component LineEdit inherits Rectangle {
                 accessible-placeholder-text: root.placeholder-text;
                 edited => { root.edited(self.text); }
                 accepted => { root.accepted(self.text); }
+                key-pressed(event) => {
+                    if self.preedit-text != "" {
+                        return reject;
+                    }
+                    if root.history-navigation && event.text == Key.UpArrow {
+                        root.history-up();
+                        return accept;
+                    }
+                    if root.history-navigation && event.text == Key.DownArrow {
+                        root.history-down();
+                        return accept;
+                    }
+                    return reject;
+                }
             }
             ContextMenuArea {
                 enabled: root.enabled;

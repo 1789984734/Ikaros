@@ -43,6 +43,9 @@ export component TerminalTab inherits VerticalLayout {
             font-size: Fonts.output-size;
             glyph: @image-url("icons/terminal.svg");
             placeholder-text: "输入 shell 命令，如 ls -l /sdcard";
+            history-navigation: true;
+            history-up => { App.shell_history_up(); }
+            history-down => { App.shell_history_down(); }
             accepted => {
                 root.submit-command(self.text);
             }
@@ -64,18 +67,6 @@ export component TerminalTab inherits VerticalLayout {
             }
         }
         Button {
-            glyph: @image-url("icons/arrow-up.svg");
-            accessible-label: "上一条命令";
-            width: 32px;
-            clicked => { App.shell_history_up(); }
-        }
-        Button {
-            glyph: @image-url("icons/arrow-down.svg");
-            accessible-label: "下一条命令";
-            width: 32px;
-            clicked => { App.shell_history_down(); }
-        }
-        Button {
             text: "中断";
             glyph: @image-url("icons/stop.svg");
             danger: true;
@@ -85,7 +76,7 @@ export component TerminalTab inherits VerticalLayout {
     }
 
     Text {
-        text: App.is_shell_busy ? "正在执行命令，点按中断可断开连接并结束远端进程" : "按回车执行命令，用上方箭头翻阅本次会话的命令历史。";
+        text: App.is_shell_busy ? "正在执行命令，点按中断可断开连接并结束远端进程" : "按回车执行命令，用上/下方向键翻阅本次会话的命令历史。";
         font-size: Theme.hint-size;
         wrap: word-wrap;
         line-height-factor: Theme.line-spacing;
