@@ -185,19 +185,12 @@ pub enum AppIntent {
         remote_apk_path: String,
         package_name: String,
     },
-    /// 将一次拖放的本地 APK / APKM 文件作为批次顺序安装
+    /// 将一次拖放的本地 APK / APKM 文件作为批次顺序安装；批次进行中时追加到当前队列
     InstallPackages(Vec<std::path::PathBuf>),
-    ApkInstallItemStarted {
-        batch_id: u64,
-        index: usize,
-    },
     ApkInstallItemFinished {
         batch_id: u64,
         index: usize,
         result: Result<(), String>,
-    },
-    ApkInstallBatchFinished {
-        batch_id: u64,
     },
     /// 当前安装包完成后取消所有等待中的安装
     CancelApkInstalls,

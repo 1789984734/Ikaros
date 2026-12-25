@@ -164,14 +164,14 @@ async fn next_intent(rx: &mut mpsc::UnboundedReceiver<AppIntent>) -> AppIntent {
 }
 
 async fn drive_until_finished(store: &mut AppStore, rx: &mut mpsc::UnboundedReceiver<AppIntent>) {
-    loop {
+    while store
+        .state
+        .apk_install_batch
+        .as_ref()
+        .is_some_and(|batch| batch.is_running)
+    {
         let intent = next_intent(rx).await;
-        let finished = matches!(intent, AppIntent::ApkInstallBatchFinished { .. });
-        assert!(store.state.apk_install_batch.as_ref().unwrap().is_running);
         store.dispatch(intent).await;
-        if finished {
-            return;
-        }
     }
 }
 
@@ -197,7 +197,7 @@ async fn successful_install_closes_the_panel_only_when_the_batch_finishes() {
 
 #[tokio::test]
 async fn batch_installs_sequentially_and_continues_after_failure() {
-    let (repo, mut started) = RecordingPackages::new(false);
+    let (repo, _started) = RecordingPackages::new(false);
     let (mut store, mut rx, _directory) = store(repo.clone(), &["device-a"]);
     let paths = vec![
         PathBuf::from("/tmp/good.apk"),
@@ -209,14 +209,6 @@ async fn batch_installs_sequentially_and_continues_after_failure() {
         .dispatch(AppIntent::InstallPackages(paths.clone()))
         .await;
     store.state.devices = vec![device("device-b")];
-    for attempt in 1..=3 {
-        assert_eq!(
-            tokio::time::timeout(Duration::from_secs(3), started.recv())
-                .await
-                .unwrap(),
-            Some(attempt)
-        );
-    }
     drive_until_finished(&mut store, &mut rx).await;
 
     let calls = repo.calls();
@@ -260,7 +252,85 @@ async fn batch_installs_sequentially_and_continues_after_failure() {
 }
 
 #[tokio::test]
-async fn active_batch_rejects_reentry_and_cancellation_skips_pending_items() {
+async fn appending_to_active_batch_queues_items_dedupes_and_installs_in_order() {
+    let (repo, mut started) = RecordingPackages::new(true);
+    let (mut store, mut rx, _directory) = store(repo.clone(), &["device-a"]);
+    let first = PathBuf::from("/tmp/first.apk");
+    let second = PathBuf::from("/tmp/second.apk");
+    let third = PathBuf::from("/tmp/third.apk");
+    let fourth = PathBuf::from("/tmp/fourth.apk");
+    store
+        .dispatch(AppIntent::InstallPackages(vec![
+            first.clone(),
+            second.clone(),
+        ]))
+        .await;
+    assert_eq!(
+        tokio::time::timeout(Duration::from_secs(3), started.recv())
+            .await
+            .unwrap(),
+        Some(1)
+    );
+
+    store
+        .dispatch(AppIntent::InstallPackages(vec![
+            second.clone(),
+            third.clone(),
+            third.clone(),
+            first.clone(),
+        ]))
+        .await;
+    store
+        .dispatch(AppIntent::InstallPackages(vec![
+            fourth.clone(),
+            third.clone(),
+        ]))
+        .await;
+    store
+        .dispatch(AppIntent::InstallPackages(vec![third.clone()]))
+        .await;
+
+    {
+        let batch = store.state.apk_install_batch.as_ref().unwrap();
+        assert!(batch.is_running);
+        assert_eq!(batch.current_index, Some(0));
+        assert_eq!(
+            batch
+                .items
+                .iter()
+                .map(|item| item.path.clone())
+                .collect::<Vec<_>>(),
+            vec![first.clone(), second.clone(), third.clone(), fourth.clone()]
+        );
+        assert_eq!(batch.pending_count(), 3);
+    }
+    assert!(store.state.status_message.contains("已在当前安装队列中"));
+
+    store.state.devices = vec![device("device-b")];
+    store.dispatch(AppIntent::DismissApkInstallPanel).await;
+    assert!(store.state.apk_install_batch.is_some());
+    assert!(store.state.apk_install_batch.as_ref().unwrap().is_running);
+
+    repo.release();
+    drive_until_finished(&mut store, &mut rx).await;
+
+    let calls = repo.calls();
+    assert_eq!(calls.len(), 4);
+    for (call, expected) in calls.iter().zip([&first, &second, &third, &fourth]) {
+        assert_eq!(call.serial, "device-a");
+        assert_eq!(&call.paths, &vec![(*expected).clone()]);
+    }
+    assert_eq!(repo.max_active.load(Ordering::SeqCst), 1);
+    assert!(store.state.apk_install_batch.is_none());
+    assert!(store.state.status_message.contains("4 个全部成功"));
+    assert!(matches!(
+        next_intent(&mut rx).await,
+        AppIntent::LoadPackages(AppFilterType::All)
+    ));
+}
+
+#[tokio::test]
+async fn cancellation_skips_pending_items_and_rejects_append() {
     let (repo, mut started) = RecordingPackages::new(true);
     let (mut store, mut rx, _directory) = store(repo.clone(), &["device-a"]);
     let paths = vec![
@@ -278,16 +348,6 @@ async fn active_batch_rejects_reentry_and_cancellation_skips_pending_items() {
         Some(1)
     );
 
-    store
-        .dispatch(AppIntent::InstallPackages(vec![PathBuf::from(
-            "/tmp/other.apk",
-        )]))
-        .await;
-    assert_eq!(
-        store.state.apk_install_batch.as_ref().unwrap().items.len(),
-        3
-    );
-    assert!(store.state.status_message.contains("已有应用安装批次"));
     store.dispatch(AppIntent::DismissApkInstallPanel).await;
     assert!(store.state.apk_install_batch.is_some());
 
@@ -300,6 +360,18 @@ async fn active_batch_rejects_reentry_and_cancellation_skips_pending_items() {
             .unwrap()
             .cancel_requested
     );
+
+    store
+        .dispatch(AppIntent::InstallPackages(vec![PathBuf::from(
+            "/tmp/after-cancel.apk",
+        )]))
+        .await;
+    assert_eq!(
+        store.state.apk_install_batch.as_ref().unwrap().items.len(),
+        3
+    );
+    assert!(store.state.status_message.contains("正在取消"));
+
     repo.release();
     drive_until_finished(&mut store, &mut rx).await;
 
@@ -324,6 +396,48 @@ async fn active_batch_rejects_reentry_and_cancellation_skips_pending_items() {
 
     store.dispatch(AppIntent::DismissApkInstallPanel).await;
     assert!(store.state.apk_install_batch.is_none());
+}
+
+#[tokio::test]
+async fn appended_failure_keeps_panel_open_with_combined_summary() {
+    let (repo, mut started) = RecordingPackages::new(true);
+    let (mut store, mut rx, _directory) = store(repo.clone(), &["device-a"]);
+    store
+        .dispatch(AppIntent::InstallPackages(vec![PathBuf::from(
+            "/tmp/good.apk",
+        )]))
+        .await;
+    assert_eq!(
+        tokio::time::timeout(Duration::from_secs(3), started.recv())
+            .await
+            .unwrap(),
+        Some(1)
+    );
+
+    store
+        .dispatch(AppIntent::InstallPackages(vec![PathBuf::from(
+            "/tmp/bad.apk",
+        )]))
+        .await;
+    assert!(store.state.status_message.contains("已追加 1 个安装包"));
+    assert_eq!(
+        store.state.apk_install_batch.as_ref().unwrap().items.len(),
+        2
+    );
+
+    repo.release();
+    drive_until_finished(&mut store, &mut rx).await;
+
+    assert_eq!(repo.calls().len(), 2);
+    let batch = store.state.apk_install_batch.as_ref().unwrap();
+    assert!(!batch.is_running);
+    assert_eq!(batch.success_count(), 1);
+    assert_eq!(batch.failed_count(), 1);
+    assert!(store.state.status_message.contains("成功 1 个，失败 1 个"));
+    assert!(matches!(
+        next_intent(&mut rx).await,
+        AppIntent::LoadPackages(AppFilterType::All)
+    ));
 }
 
 #[tokio::test]
