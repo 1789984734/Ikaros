@@ -30,6 +30,8 @@ slint::slint! {
         out property <length> output_text_x: terminal.output-text-x;
         out property <length> output_text_y: terminal.output-text-y;
         out property <length> output_text_width: terminal.output-text-width;
+        out property <length> clear_button_center_x: terminal.clear-button-center-x;
+        out property <length> clear_button_center_y: terminal.clear-button-center-y;
 
         terminal := TerminalTab {
             width: parent.width;
@@ -246,4 +248,31 @@ fn terminal_output_wraps_scrolls_and_tracks_latest_command_results() {
         ui.get_output_scroll_y(),
         new_bottom
     );
+}
+
+#[test]
+fn clear_button_clears_only_command_input_and_restores_focus() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = TerminalTestWindow::new().unwrap();
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(700, 320));
+    let app = ui.global::<App>();
+    app.set_shell_output("$ echo keep\nkeep\n".into());
+    app.set_shell_input_text("ls -la /sdcard".into());
+    render_frames(&window, 4);
+
+    click(
+        &ui,
+        ui.get_clear_button_center_x(),
+        ui.get_clear_button_center_y(),
+    );
+    render_frames(&window, 4);
+
+    assert_eq!(app.get_shell_input_text(), "");
+    assert_eq!(app.get_shell_output(), "$ echo keep\nkeep\n");
+
+    key(&ui, "a".into());
+    render_frames(&window, 2);
+    assert_eq!(app.get_shell_input_text(), "a");
 }

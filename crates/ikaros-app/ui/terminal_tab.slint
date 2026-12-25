@@ -18,6 +18,8 @@ export component TerminalTab inherits VerticalLayout {
     out property <length> output-text-x: output-text.x;
     out property <length> output-text-y: output-text.y;
     out property <length> output-text-width: output-text.width;
+    out property <length> clear-button-center-x: clear-button.absolute-position.x + clear-button.width / 2;
+    out property <length> clear-button-center-y: clear-button.absolute-position.y + clear-button.height / 2;
 
     // 统一提交命令并恢复自动跟随最新输出到底部
     function submit-command(cmd: string) {
@@ -43,6 +45,15 @@ export component TerminalTab inherits VerticalLayout {
             placeholder-text: "输入 shell 命令，如 ls -l /sdcard";
             accepted => {
                 root.submit-command(self.text);
+            }
+        }
+        clear-button := Button {
+            text: "清空";
+            enabled: cmd_input.text != "";
+            accessible-label: "清空命令输入框";
+            clicked => {
+                App.shell_input_text = "";
+                cmd_input.focus();
             }
         }
         Button {
