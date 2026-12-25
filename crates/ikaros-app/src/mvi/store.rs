@@ -75,7 +75,6 @@ pub struct AppStore {
     shell_generation: u64,
     /// 进行中文件传输的取消标志；结束后由 TransferSettled 清空，并用于阻止并发传输。
     file_transfer_cancel: Option<Arc<std::sync::atomic::AtomicBool>>,
-    apk_install_cancel: Option<Arc<std::sync::atomic::AtomicBool>>,
     next_apk_install_batch_id: u64,
     file_browse_task: Option<tokio::task::JoinHandle<()>>,
     file_browse_generation: u64,
@@ -125,7 +124,6 @@ impl AppStore {
             shell_stop_tx: None,
             shell_generation: 0,
             file_transfer_cancel: None,
-            apk_install_cancel: None,
             next_apk_install_batch_id: 0,
             file_browse_task: None,
             file_browse_generation: 0,
@@ -325,18 +323,12 @@ impl AppStore {
                 self.on_extract_apk(remote_apk_path, package_name);
             }
             AppIntent::InstallPackages(package_paths) => self.on_install_packages(package_paths),
-            AppIntent::ApkInstallItemStarted { batch_id, index } => {
-                self.on_apk_install_item_started(batch_id, index);
-            }
             AppIntent::ApkInstallItemFinished {
                 batch_id,
                 index,
                 result,
             } => {
                 self.on_apk_install_item_finished(batch_id, index, result);
-            }
-            AppIntent::ApkInstallBatchFinished { batch_id } => {
-                self.on_apk_install_batch_finished(batch_id);
             }
             AppIntent::CancelApkInstalls => self.on_cancel_apk_installs(),
             AppIntent::DismissApkInstallPanel => self.on_dismiss_apk_install_panel(),
