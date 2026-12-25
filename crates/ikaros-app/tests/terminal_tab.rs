@@ -276,3 +276,51 @@ fn clear_button_clears_only_command_input_and_restores_focus() {
     render_frames(&window, 2);
     assert_eq!(app.get_shell_input_text(), "a");
 }
+
+#[test]
+fn up_and_down_arrow_keys_navigate_shell_history_in_input() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(TestPlatform(window.clone()))).unwrap();
+    let ui = TerminalTestWindow::new().unwrap();
+    ui.show().unwrap();
+    window.set_size(slint::PhysicalSize::new(700, 320));
+    let app = ui.global::<App>();
+
+    let up_calls = Rc::new(Cell::new(0));
+    let down_calls = Rc::new(Cell::new(0));
+    let ui_weak = ui.as_weak();
+    app.on_shell_history_up({
+        let up_calls = up_calls.clone();
+        move || {
+            up_calls.set(up_calls.get() + 1);
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.global::<App>().set_shell_input_text("pwd".into());
+            }
+        }
+    });
+    app.on_shell_history_down({
+        let down_calls = down_calls.clone();
+        let ui_weak = ui.as_weak();
+        move || {
+            down_calls.set(down_calls.get() + 1);
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.global::<App>().set_shell_input_text("".into());
+            }
+        }
+    });
+
+    app.set_shell_input_text("ls".into());
+    render_frames(&window, 2);
+    click(&ui, 120.0, 16.0);
+    render(&window);
+
+    key(&ui, Key::UpArrow.into());
+    render(&window);
+    assert_eq!(up_calls.get(), 1);
+    assert_eq!(app.get_shell_input_text(), "pwd");
+
+    key(&ui, Key::DownArrow.into());
+    render(&window);
+    assert_eq!(down_calls.get(), 1);
+    assert_eq!(app.get_shell_input_text(), "");
+}
