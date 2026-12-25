@@ -4,6 +4,51 @@ import { ListView } from "std-widgets.slint";
 import { App } from "app_state.slint";
 
 export component ApkInstallPanel inherits FloatingSurface {
+    private property <int> current-index: App.apk_install_current_index;
+    private property <int> item-count: App.apk_install_items.length;
+    private property <bool> follow-pending: true;
+    private property <int> follow-steps: 8;
+    private property <int> tracked-index: -1;
+    private property <length> tracked-y: 0px;
+    private property <length> tracked-height: 56px;
+    private property <length> row-stride: root.item-count > 0 && list.content-height > 0px
+        ? list.content-height / root.item-count
+        : 56px;
+    private property <length> min-content-y: min(0px, list.visible-height - list.content-height);
+    out property <length> scroll-offset: -list.content-y;
+    out property <length> viewport-height: list.visible-height;
+
+    function start-follow() {
+        root.follow-steps = 8;
+        root.follow-pending = true;
+    }
+
+    changed current-index => { root.start-follow(); }
+    changed min-content-y => {
+        if root.current-index >= 0 {
+            root.start-follow();
+        }
+    }
+
+    Timer {
+        interval: 32ms;
+        running: root.follow-pending;
+        triggered => {
+            let tracked = root.tracked-index == root.current-index;
+            let row-y = tracked ? root.tracked-y : list.content-y + root.current-index * root.row-stride;
+            let row-height = tracked ? root.tracked-height : root.row-stride;
+            let desired-top = max(0px, (list.visible-height - row-height) / 2);
+            let next-y = root.current-index < 0 ? 0px
+                : max(root.min-content-y, min(0px, list.content-y + desired-top - row-y));
+            let prev-y = list.content-y;
+            list.content-y = next-y;
+            root.follow-steps -= 1;
+            if root.follow-steps <= 0 || abs(next-y - prev-y) < 0.5px {
+                root.follow-pending = false;
+            }
+        }
+    }
+
     border-radius: 22px;
     drop-shadow-color: Glass.appkit ? transparent : Theme.shadow;
     drop-shadow-blur: Glass.appkit ? 0px : 22px;
@@ -101,10 +146,29 @@ export component ApkInstallPanel inherits FloatingSurface {
             border-color: Theme.divider;
             clip: true;
 
-            ListView {
+            list := ListView {
                 horizontal-scrollbar-policy: always-off;
                 content-width: self.visible-width;
-                for item in App.apk_install_items: Rectangle {
+                for item[index] in App.apk_install_items: Rectangle {
+                    property <bool> is-current: index == root.current-index;
+                    property <length> viewport-y: self.absolute-position.y - list.absolute-position.y;
+                    changed is-current => {
+                        if self.is-current {
+                            root.tracked-index = index;
+                            root.tracked-y = self.viewport-y;
+                            root.tracked-height = self.height;
+                        }
+                    }
+                    changed viewport-y => {
+                        if self.is-current {
+                            root.tracked-y = self.viewport-y;
+                        }
+                    }
+                    changed height => {
+                        if self.is-current {
+                            root.tracked-height = self.height;
+                        }
+                    }
                     height: max(56px, content.preferred-height);
                     background: item.status == 1 ? Theme.selection : transparent;
 

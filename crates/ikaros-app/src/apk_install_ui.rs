@@ -8,6 +8,7 @@ pub fn apply(ui: &AppWindow, state: &AppViewState) {
         app.set_apk_install_visible(false);
         app.set_apk_install_running(false);
         app.set_apk_install_cancel_requested(false);
+        app.set_apk_install_current_index(-1);
         app.set_apk_install_items(ModelRc::default());
         return;
     };
@@ -54,6 +55,7 @@ pub fn apply(ui: &AppWindow, state: &AppViewState) {
         batch.settled_count() as f32 / total as f32
     });
     app.set_apk_install_items(ModelRc::from(std::rc::Rc::new(VecModel::from(items))));
+    app.set_apk_install_current_index(batch.current_index.map_or(-1, |index| index as i32));
 }
 
 fn status_code(status: ApkInstallItemStatus) -> i32 {
@@ -65,3 +67,7 @@ fn status_code(status: ApkInstallItemStatus) -> i32 {
         ApkInstallItemStatus::Cancelled => 4,
     }
 }
+
+#[cfg(test)]
+#[path = "apk_install_ui_tests.rs"]
+mod ui_tests;
