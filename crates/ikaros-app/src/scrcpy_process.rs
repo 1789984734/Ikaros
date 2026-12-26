@@ -198,7 +198,7 @@ fn windows_taskkill_command(pid: u32, force: bool) -> Option<Command> {
     if force {
         command.arg("/F");
     }
-    command.creation_flags(0x08000000);
+    command.creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
     configure_helper_command(&mut command);
     Some(command)
 }
