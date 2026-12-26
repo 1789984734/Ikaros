@@ -327,6 +327,9 @@ pub async fn launch_scrcpy(
     cmd.args(build_scrcpy_args(serial, options));
     #[cfg(unix)]
     cmd.process_group(0);
+    // 仅禁止创建控制台，保留 scrcpy 的投屏窗口和日志管道。
+    #[cfg(windows)]
+    cmd.creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     cmd.spawn().map_err(|e| format!("启动 scrcpy 失败: {}", e))
 }
