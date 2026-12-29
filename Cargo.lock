@@ -2258,7 +2258,7 @@ dependencies = [
 
 [[package]]
 name = "ikaros-adb"
-version = "1.10.1"
+version = "1.10.2"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2274,12 +2274,13 @@ dependencies = [
 
 [[package]]
 name = "ikaros-app"
-version = "1.10.1"
+version = "1.10.2"
 dependencies = [
  "anyhow",
  "arboard",
  "async-trait",
  "chrono",
+ "find-msvc-tools",
  "i-slint-backend-winit",
  "ikaros-adb",
  "ikaros-domain",
@@ -2308,7 +2309,7 @@ dependencies = [
 
 [[package]]
 name = "ikaros-domain"
-version = "1.10.1"
+version = "1.10.2"
 dependencies = [
  "async-trait",
  "serde",
@@ -2318,7 +2319,7 @@ dependencies = [
 
 [[package]]
 name = "ikaros-usecase"
-version = "1.10.1"
+version = "1.10.2"
 dependencies = [
  "async-trait",
  "ikaros-adb",
@@ -4200,6 +4201,7 @@ dependencies = [
  "const-field-offset",
  "i-slint-backend-linuxkms",
  "i-slint-backend-selector",
+ "i-slint-backend-winit",
  "i-slint-common",
  "i-slint-core",
  "i-slint-core-macros",

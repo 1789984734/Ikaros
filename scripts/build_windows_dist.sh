@@ -24,7 +24,7 @@ echo "=================================================="
 
 # 1. 编译 Release 优化版本 (通过 cargo-zigbuild 进行交叉编译)
 echo "📦 正在交叉编译 Windows Release 版本 (ikaros.exe)..."
-cargo zigbuild --release --target x86_64-pc-windows-gnu --bin ikaros --manifest-path "$ROOT_DIR/Cargo.toml"
+cargo zigbuild --locked --release --target x86_64-pc-windows-gnu --bin ikaros --manifest-path "$ROOT_DIR/Cargo.toml"
 
 # 2. 准备输出目录结构
 echo "📁 准备便携包目录结构..."
@@ -36,6 +36,7 @@ mkdir -p "$CACHE_DIR"
 # 3. 拷贝主程序
 echo "📥 拷贝主程序 ikaros.exe..."
 cp "$ROOT_DIR/target/x86_64-pc-windows-gnu/release/ikaros.exe" "$OUTPUT_DIR/ikaros.exe"
+python3 "$ROOT_DIR/scripts/verify_windows_icon.py" "$OUTPUT_DIR/ikaros.exe"
 
 # 4. 获取并解压官方配套的 Windows scrcpy + adb 工具包
 bash "$ROOT_DIR/scripts/cache_archive.sh" "$CACHE_DIR" "$SCRCPY_URL" f5f70ed1f7fa09577f1b6d79743623bfd52f325c5e4d3c37eec6771d8234e0fa
