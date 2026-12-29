@@ -12,6 +12,7 @@ use ikaros_adb::AdbClient;
 use ikaros_domain::{AppFilterType, LogLevel};
 use ikaros_usecase::{AppUseCases, DeviceUseCases, FileUseCases, LogcatUseCases};
 
+mod adb_preferences;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod apk_drag;
 mod apk_install_ui;
@@ -157,7 +158,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // 3. 构建 MVI 意图事件总线
     let (intent_tx, intent_rx) = mpsc::unbounded_channel::<AppIntent>();
-    let store = AppStore::new(
+    let mut store = AppStore::new(
         device_usecases.clone(),
         file_usecases.clone(),
         app_usecases.clone(),
@@ -170,7 +171,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // 4. 初始化 Slint UI 窗口
     #[cfg(target_os = "macos")]
-    let _native_menu = macos_menu::init()?;
+    let exit = macos_menu::ExitHook::default();
+    #[cfg(target_os = "macos")]
+    let _native_menu = macos_menu::init(exit.clone())?;
     #[cfg(target_os = "windows")]
     init_windows_icon()?;
     let app = AppWindow::new()?;
@@ -180,10 +183,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     macos_window::bind(&app, apk_drag::handler(&app, intent_tx.clone()));
     #[cfg(target_os = "windows")]
     windows_backdrop::bind(&app, apk_drag::handler(&app, intent_tx.clone()));
-    let app_weak = app.as_weak();
     // 在首帧前恢复外观。
     let flush_glass = {
         let config = app_config::load();
+        adb_preferences::bind(&app, &config, app_config::config_file_path());
         appearance_ui::bind(&app, &config, app_config::config_file_path());
         font_ui::bind(&app, &config);
         glass_ui::bind(&app, &config, app_config::config_file_path())
@@ -198,48 +201,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 5. 绑定 Slint 回调到 MVI Intent 派发通道（实现在 ui_bindings.rs）
     ui_bindings::bind_all(&app, intent_tx.clone());
 
-    // 6. 启动后台单向数据流 (MVI Loop)
-    start_state_loop(store, intent_rx, app_weak);
-
-    // 7. 启动设备热插拔自动监听 (host:track-devices)；adb server 重启导致流断开后自动重连
-    {
-        let usecases = device_usecases.clone();
-        let tx = intent_tx.clone();
-        tokio::spawn(async move {
-            let mut announce_disconnected = false;
-            loop {
-                let (device_stream_tx, mut device_stream_rx) = mpsc::unbounded_channel();
-                let uc = usecases.clone();
-                tokio::spawn(async move {
-                    let _ = uc.track_devices(device_stream_tx).await;
-                });
-
-                while let Some(devices) = device_stream_rx.recv().await {
-                    if announce_disconnected {
-                        announce_disconnected = false;
-                        let _ = tx.send(AppIntent::SetStatusMessage {
-                            message: "设备监听已恢复".into(),
-                            is_busy: false,
-                        });
-                    }
-                    let _ = tx.send(AppIntent::DevicesUpdated(devices));
-                }
-
-                if !announce_disconnected {
-                    announce_disconnected = true;
-                    let _ = tx.send(AppIntent::DeviceTrackingLost);
-                }
-                tokio::time::sleep(Duration::from_secs(2)).await;
-            }
-        });
-    }
-
-    // 8. 触发初始加载
+    // 6. 在同一个 Store 中管理热插拔监听和 ADB 服务操作。
+    store.start_device_tracking();
+    let stop_adb_if_enabled = start_state_loop(store, intent_rx, app.as_weak());
     let _ = intent_tx.send(AppIntent::RefreshDevices);
 
-    // 9. 启动 Slint 主事件循环
+    // 7. 启动 Slint 主事件循环
+    let on_exit = move || {
+        flush_glass();
+        stop_adb_if_enabled();
+    };
+    #[cfg(target_os = "macos")]
+    exit.set(on_exit);
     let result = app.run();
-    flush_glass();
+    #[cfg(target_os = "macos")]
+    exit.run();
+    #[cfg(not(target_os = "macos"))]
+    on_exit();
     result?;
 
     Ok(())
@@ -292,7 +270,9 @@ fn start_state_loop(
     mut store: AppStore,
     mut intents: mpsc::UnboundedReceiver<AppIntent>,
     ui: slint::Weak<AppWindow>,
-) {
+) -> impl FnOnce() {
+    let app_weak = ui.clone();
+    let (stop, mut shutdown) = tokio::sync::oneshot::channel::<std::sync::mpsc::Sender<()>>();
     tokio::spawn(async move {
         let ready = Arc::new(Notify::new());
         ready.notify_one();
@@ -300,15 +280,21 @@ fn start_state_loop(
         loop {
             tokio::select! {
                 biased;
+                request = &mut shutdown => {
+                    if let Ok(done) = request {
+                        store.stop_adb_on_exit().await;
+                        let _ = done.send(());
+                    }
+                    break;
+                }
                 _ = ready.notified(), if pending.is_some() => {
                     let update = snapshot(pending.take().unwrap(), &store.state);
                     let ready = ready.clone();
-                    if ui.upgrade_in_event_loop(move |ui| {
+                    // 窗口事件循环可能已结束，保留 Store 直到收到退出信号。
+                    let _ = ui.upgrade_in_event_loop(move |ui| {
                         update(&ui);
                         slint::Timer::single_shot(Duration::from_millis(100), move || ready.notify_one());
-                    }).is_err() {
-                        break;
-                    }
+                    });
                 }
                 next = intents.recv() => {
                     let Some(intent) = next else { break };
@@ -319,6 +305,19 @@ fn start_state_loop(
             }
         }
     });
+    move || {
+        if !app_weak
+            .upgrade()
+            .is_some_and(|ui| ui.global::<App>().get_stop_adb_on_exit())
+        {
+            return;
+        }
+        // AppKit 退出通知返回后进程可能立即终止，等待后台完成，超时则放行。
+        let (done, finished) = std::sync::mpsc::channel();
+        if stop.send(done).is_err() || finished.recv_timeout(Duration::from_secs(6)).is_err() {
+            tracing::warn!("退出前未能确认 ADB 服务已停止");
+        }
+    }
 }
 
 fn snapshot(channel: SnapshotChannel, state: &AppViewState) -> Box<dyn FnOnce(&AppWindow) + Send> {
@@ -496,6 +495,10 @@ fn apply_common_state(ui: &AppWindow, state: &AppViewState) {
         .set_scrcpy_using_fallback(state.is_using_h264_fallback());
 
     let app = ui.global::<App>();
+    app.set_adb_service_busy(state.adb_service.busy);
+    app.set_adb_service_paused(state.adb_service.paused);
+    app.set_adb_service_message(state.adb_service.message.as_str().into());
+    app.set_adb_service_error(state.adb_service.error);
     app.set_can_disconnect_current(state.can_disconnect_current());
     apk_install_ui::apply(ui, state);
     if !app

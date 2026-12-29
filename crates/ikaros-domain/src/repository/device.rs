@@ -6,6 +6,12 @@ use tokio::sync::{mpsc::UnboundedSender, watch::Receiver};
 /// 设备操作领域仓储契约（接口定义）
 #[async_trait]
 pub trait DeviceRepository: Send + Sync {
+    /// 停止本机 ADB 服务并暂停后续请求的自动启动。
+    async fn stop_adb_server(&self) -> Result<(), DomainError>;
+
+    /// 启动或复用本机 ADB 服务，恢复自动启动。
+    async fn start_adb_server(&self) -> Result<(), DomainError>;
+
     /// 查询当前连接的所有设备
     async fn list_devices(&self) -> Result<Vec<Device>, DomainError>;
 

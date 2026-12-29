@@ -208,17 +208,6 @@ fn export_csv(
     std::fs::write(path, csv)
 }
 
-impl Drop for AppStore {
-    fn drop(&mut self) {
-        if let Some(task) = self.performance_task.take() {
-            task.abort();
-        }
-        if let Some(task) = self.performance_packages_task.take() {
-            task.abort();
-        }
-    }
-}
-
 async fn sample_loop(
     usecases: Arc<PerformanceUseCases>,
     serial: String,

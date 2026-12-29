@@ -20,6 +20,12 @@ pub enum AppIntent {
         generation: u64,
         error: String,
     },
+    StopAdbService,
+    RestartAdbService,
+    AdbServiceFinished {
+        paused: bool,
+        result: Result<&'static str, String>,
+    },
     /// 刷新在线设备列表
     RefreshDevices,
     /// 收到设备列表变化（如热插拔或初次拉取成功）
