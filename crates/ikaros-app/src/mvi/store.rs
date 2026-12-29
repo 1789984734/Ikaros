@@ -13,6 +13,8 @@ use tokio::sync::watch;
 const LOG_HISTORY_LIMIT: usize = 50_000;
 const DISPLAY_LOG_LIMIT: usize = 300;
 
+#[path = "adb_service.rs"]
+mod adb_service;
 #[cfg(test)]
 #[path = "apk_install_tests.rs"]
 mod apk_install_tests;
@@ -55,6 +57,8 @@ pub struct AppStore {
     app_usecases: Arc<AppUseCases>,
     logcat_usecases: Arc<LogcatUseCases>,
     intent_sender: UnboundedSender<AppIntent>,
+    device_tracking_task: Option<tokio::task::JoinHandle<()>>,
+    adb_service_task: Option<tokio::task::JoinHandle<()>>,
     offline_remotes: HashMap<String, remote_devices::OfflineWatch>,
     /// 投屏进程的停止信号；设备与 PID 的对应关系由 ViewState 统一维护。
     scrcpy_stop_txs: HashMap<u32, watch::Sender<bool>>,
@@ -86,6 +90,21 @@ pub struct AppStore {
     config_path: Option<PathBuf>,
 }
 
+impl Drop for AppStore {
+    fn drop(&mut self) {
+        for task in [
+            &self.device_tracking_task,
+            &self.performance_task,
+            &self.performance_packages_task,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            task.abort();
+        }
+    }
+}
+
 impl AppStore {
     pub fn new(
         device_usecases: Arc<DeviceUseCases>,
@@ -108,6 +127,8 @@ impl AppStore {
             app_usecases,
             logcat_usecases,
             intent_sender,
+            device_tracking_task: None,
+            adb_service_task: None,
             offline_remotes: HashMap::new(),
             scrcpy_stop_txs: HashMap::new(),
             screen_recording_stop_tx: None,
@@ -170,6 +191,20 @@ impl AppStore {
             AppIntent::ExportPerformanceCsv => self.on_export_performance_csv(),
 
             // 设备与概览、无线、快捷工具
+            AppIntent::StopAdbService => self.change_adb_service(true),
+            AppIntent::RestartAdbService => self.change_adb_service(false),
+            AppIntent::AdbServiceFinished { paused, result } => {
+                self.adb_service_finished(paused, result);
+            }
+            AppIntent::RefreshDevices | AppIntent::WirelessConnect(_)
+                if !self.state.adb_service.tracking_enabled() =>
+            {
+                self.state.status_message = self.state.adb_service.message.clone();
+            }
+            AppIntent::DevicesUpdated(_)
+            | AppIntent::DevicesRefreshed(_)
+            | AppIntent::DeviceTrackingLost
+                if !self.state.adb_service.tracking_enabled() => {}
             AppIntent::RefreshDevices => self.on_refresh_devices(),
             AppIntent::DevicesUpdated(devices) => self.on_devices_updated(devices, false),
             AppIntent::DevicesRefreshed(devices) => self.on_devices_updated(devices, true),

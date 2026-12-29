@@ -213,7 +213,8 @@ impl AppStore {
             return;
         };
         self.state.mirroring_errors.remove(&serial);
-        if let Some(stop_tx) = self.scrcpy_stop_txs.remove(&process.pid) {
+        // 保留信号直到进程退出，停止 ADB 时还要等待正在清理的投屏。
+        if let Some(stop_tx) = self.scrcpy_stop_txs.get(&process.pid) {
             let _ = stop_tx.send(true);
         }
         self.set_mirroring_status(&serial, format!("已停止设备 [{serial}] 的投屏"));
@@ -299,12 +300,20 @@ impl AppStore {
     }
 
     fn remove_mirroring_process(&mut self, serial: &str, pid: u32) -> bool {
-        if self.mirroring_pid(serial) != Some(pid) {
-            return false;
+        let current = self.mirroring_pid(serial) == Some(pid);
+        if current {
+            self.state.mirroring_processes.remove(serial);
         }
-        self.state.mirroring_processes.remove(serial);
-        self.scrcpy_stop_txs.remove(&pid);
-        true
+        // 手动停止时 UI 已移除会话。迟到的退出消息不能移除另一台设备的信号。
+        if current
+            || self
+                .scrcpy_stop_txs
+                .get(&pid)
+                .is_some_and(|tx| *tx.borrow())
+        {
+            self.scrcpy_stop_txs.remove(&pid);
+        }
+        current
     }
 }
 

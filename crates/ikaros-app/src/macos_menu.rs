@@ -1,8 +1,37 @@
 use i_slint_backend_winit::winit::platform::macos::WindowAttributesExtMacOS;
+use i_slint_backend_winit::{
+    winit::event_loop::ActiveEventLoop, CustomApplicationHandler, EventResult,
+};
 use muda::{Menu, PredefinedMenuItem, Submenu};
+use std::{cell::Cell, rc::Rc};
 
-pub fn init() -> Result<Menu, Box<dyn std::error::Error>> {
-    init_backend()?;
+type ExitAction = Box<dyn FnOnce()>;
+
+/// ⌘Q 和 Dock 的退出由 AppKit 直接终止进程，不能只在 app.run() 返回后清理。
+#[derive(Clone, Default)]
+pub struct ExitHook(Rc<Cell<Option<ExitAction>>>);
+
+impl ExitHook {
+    pub fn set(&self, action: impl FnOnce() + 'static) {
+        self.0.set(Some(Box::new(action)));
+    }
+
+    pub fn run(&self) {
+        if let Some(action) = self.0.take() {
+            action();
+        }
+    }
+}
+
+impl CustomApplicationHandler for ExitHook {
+    fn exiting(&mut self, _: &ActiveEventLoop) -> EventResult {
+        self.run();
+        EventResult::Propagate
+    }
+}
+
+pub fn init(exit: ExitHook) -> Result<Menu, Box<dyn std::error::Error>> {
+    init_backend(exit)?;
 
     let menu = Menu::new();
     let app_menu = Submenu::new("Ikaros", true);
@@ -43,9 +72,10 @@ fn parse_renderer_name(value: Option<&str>) -> Result<Option<&str>, String> {
     }
 }
 
-fn init_backend() -> Result<(), Box<dyn std::error::Error>> {
+fn init_backend(exit: ExitHook) -> Result<(), Box<dyn std::error::Error>> {
     let mut builder = i_slint_backend_winit::Backend::builder()
         .with_default_menu_bar(false)
+        .with_custom_application_handler(Box::new(exit))
         .with_window_attributes_hook(|attrs| {
             attrs
                 .with_fullsize_content_view(true)

@@ -32,6 +32,9 @@ pub struct AppConfig {
     pub glass_transparency: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub glass_blur: Option<i32>,
+    /// ADB 服务可能由其他工具共用，默认在退出后保留。
+    #[serde(default)]
+    pub stop_adb_on_exit: bool,
     /// 旧版全局自定义参数，作为尚未配置的设备的初始值。
     #[serde(default)]
     pub scrcpy_extra_args: String,
@@ -165,6 +168,7 @@ mod tests {
             glass_enabled: Some(false),
             glass_transparency: Some(25),
             glass_blur: Some(90),
+            stop_adb_on_exit: true,
             scrcpy_extra_args: "--turn-screen-off '--record=/tmp/a b.mp4'".into(),
             scrcpy_devices: BTreeMap::from([(
                 "serial".into(),

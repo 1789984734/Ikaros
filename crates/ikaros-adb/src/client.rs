@@ -2,12 +2,16 @@ use async_trait::async_trait;
 use ikaros_domain::{Device, DeviceDetail, DeviceRepository, DeviceStatus, DomainError};
 use std::collections::HashMap;
 use std::net::SocketAddr;
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
-use tokio::sync::{mpsc::UnboundedSender, watch::Receiver};
+use tokio::sync::{mpsc::UnboundedSender, watch::Receiver, RwLock};
 use tokio::time::timeout;
 use tracing::{debug, warn};
+
+#[path = "server.rs"]
+mod server;
 
 /// 将远程路径包裹成可安全进入 shell 的单引号字面量
 pub fn shell_quote(value: &str) -> String {
@@ -18,6 +22,7 @@ pub fn shell_quote(value: &str) -> String {
 #[derive(Debug, Clone)]
 pub struct AdbClient {
     server_addr: SocketAddr,
+    paused: Arc<RwLock<bool>>,
 }
 
 impl Default for AdbClient {
@@ -28,36 +33,9 @@ impl Default for AdbClient {
 
 impl AdbClient {
     pub fn new(server_addr: SocketAddr) -> Self {
-        Self { server_addr }
-    }
-
-    /// 建立与 ADB Server 的 TCP 连接（如果未启动则自动尝试拉起守护进程）
-    pub(crate) async fn connect(&self) -> Result<TcpStream, DomainError> {
-        let first_try = timeout(Duration::from_secs(2), TcpStream::connect(self.server_addr)).await;
-        if let Ok(Ok(stream)) = first_try {
-            return Ok(stream);
-        }
-
-        // 尝试自动唤起后台 ADB 守护服务
-        let mut cmd = std::process::Command::new("adb");
-        cmd.arg("start-server");
-        #[cfg(target_os = "windows")]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW: 避免 Windows 下弹出命令行黑框
-        }
-        let _ = cmd.output();
-        tokio::time::sleep(Duration::from_millis(500)).await;
-
-        match timeout(Duration::from_secs(3), TcpStream::connect(self.server_addr)).await {
-            Ok(Ok(stream)) => Ok(stream),
-            Ok(Err(e)) => Err(DomainError::AdbConnectionFailed(format!(
-                "连接 ADB 服务 ({}) 失败: {}",
-                self.server_addr, e
-            ))),
-            Err(_) => Err(DomainError::AdbConnectionFailed(
-                "连接 ADB 服务超时".to_string(),
-            )),
+        Self {
+            server_addr,
+            paused: Arc::default(),
         }
     }
 
@@ -464,6 +442,14 @@ impl AdbClient {
 
 #[async_trait]
 impl DeviceRepository for AdbClient {
+    async fn stop_adb_server(&self) -> Result<(), DomainError> {
+        self.stop_server().await
+    }
+
+    async fn start_adb_server(&self) -> Result<(), DomainError> {
+        self.start_server().await
+    }
+
     /// 获取当前所有设备
     async fn list_devices(&self) -> Result<Vec<Device>, DomainError> {
         let response = self

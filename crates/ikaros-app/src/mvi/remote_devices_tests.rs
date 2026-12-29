@@ -423,3 +423,126 @@ async fn disconnect_rejects_usb_and_non_remote_targets_without_adb_requests() {
         .await
         .is_err());
 }
+
+async fn finish_service_change(store: &mut AppStore, rx: &mut UnboundedReceiver<AppIntent>) {
+    let result = timeout(Duration::from_secs(2), rx.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(
+        matches!(result, AppIntent::AdbServiceFinished { .. }),
+        "{result:?}"
+    );
+    store.dispatch(result).await;
+    assert!(!store.state.adb_service.busy);
+}
+
+#[tokio::test]
+async fn stopping_pauses_tracking_and_rejects_stale_devices_until_resumed() {
+    let (adb, server) = fake_adb().await;
+    let (mut store, mut rx, _dir) = store(adb).await;
+    store.start_device_tracking();
+    let mut tracking = expect_request(&server, "host:track-devices-l").await;
+    tracking
+        .write_all(format!("OKAY{:04x}{OFFLINE}", OFFLINE.len()).as_bytes())
+        .await
+        .unwrap();
+    store.dispatch(rx.recv().await.unwrap()).await;
+    assert!(store.offline_remotes.contains_key(REMOTE));
+    store.dispatch(AppIntent::StopAdbService).await;
+    assert!(store.state.adb_service.busy);
+    store.dispatch(AppIntent::RestartAdbService).await;
+    assert!(store.state.devices.is_empty());
+    let mut kill = expect_request(&server, "host:kill").await;
+    kill.write_all(b"OKAY").await.unwrap();
+    drop(kill);
+    finish_service_change(&mut store, &mut rx).await;
+    assert!(store.state.adb_service.paused);
+    assert!(store.offline_remotes.is_empty());
+    assert_eq!(
+        timeout(Duration::from_secs(1), tracking.read(&mut [0]))
+            .await
+            .unwrap()
+            .unwrap(),
+        0
+    );
+    assert!(store.device_usecases.get_devices().await.is_err());
+
+    store.dispatch(AppIntent::DeviceTrackingLost).await;
+    store
+        .dispatch(AppIntent::DevicesRefreshed(vec![device(
+            REMOTE,
+            DeviceStatus::Device,
+        )]))
+        .await;
+    store.dispatch(AppIntent::RefreshDevices).await;
+    assert!(store.state.devices.is_empty());
+    assert!(store.state.status_message.contains("已暂停"));
+    pause();
+    assert!(timeout(Duration::from_secs(5), server.accept())
+        .await
+        .is_err());
+    resume();
+
+    // 其他工具已经启动了服务，恢复时应复用它。
+    store.dispatch(AppIntent::RestartAdbService).await;
+    respond(&server, "host:version", "0029").await;
+    finish_service_change(&mut store, &mut rx).await;
+    assert!(store.state.adb_service.tracking_enabled());
+    let _stream = expect_request(&server, "host:track-devices-l").await;
+}
+
+#[tokio::test]
+async fn restart_waits_for_scrcpy_and_server_shutdown_then_resumes_tracking() {
+    let (adb, server) = fake_adb().await;
+    let (mut store, mut rx, _dir) = store(adb).await;
+    let (tx, mut session) = tokio::sync::watch::channel(false);
+    store.scrcpy_stop_txs.insert(121, tx);
+    store.dispatch(AppIntent::RestartAdbService).await;
+    session.changed().await.unwrap();
+    assert!(*session.borrow());
+    assert!(timeout(Duration::from_millis(30), server.accept())
+        .await
+        .is_err());
+    drop(session);
+
+    let mut kill = expect_request(&server, "host:kill").await;
+    kill.write_all(b"OKAY").await.unwrap();
+    assert!(timeout(Duration::from_millis(30), server.accept())
+        .await
+        .is_err());
+    drop(kill);
+    respond(&server, "host:version", "0029").await;
+    finish_service_change(&mut store, &mut rx).await;
+    assert!(store.state.adb_service.message.contains("已重启"));
+    let mut tracking = expect_request(&server, "host:track-devices-l").await;
+    tracking.write_all(b"OKAY0000").await.unwrap();
+    assert!(
+        matches!(rx.recv().await, Some(AppIntent::DevicesUpdated(devices)) if devices.is_empty())
+    );
+}
+
+#[tokio::test]
+async fn stop_rejection_restores_tracking_and_failed_start_stays_paused() {
+    let (adb, server) = fake_adb().await;
+    let (mut store, mut rx, _dir) = store(adb).await;
+    store.dispatch(AppIntent::StopAdbService).await;
+    let mut kill = expect_request(&server, "host:kill").await;
+    kill.write_all(b"FAIL0004busy").await.unwrap();
+    finish_service_change(&mut store, &mut rx).await;
+    assert!(store.state.adb_service.tracking_enabled());
+    assert!(store.state.adb_service.error);
+    assert!(store.state.adb_service.message.contains("busy"));
+    let _tracking = expect_request(&server, "host:track-devices-l").await;
+
+    store.dispatch(AppIntent::RestartAdbService).await;
+    let mut kill = expect_request(&server, "host:kill").await;
+    kill.write_all(b"OKAY").await.unwrap();
+    drop(kill);
+    let mut check = expect_request(&server, "host:version").await;
+    check.write_all(b"FAIL0004busy").await.unwrap();
+    finish_service_change(&mut store, &mut rx).await;
+    assert!(store.state.adb_service.error);
+    assert!(store.state.adb_service.paused);
+    assert!(store.device_tracking_task.is_none());
+}

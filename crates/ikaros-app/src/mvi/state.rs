@@ -102,9 +102,24 @@ impl ApkInstallBatch {
     }
 }
 
+#[derive(Clone, Default)]
+pub struct AdbServiceState {
+    pub paused: bool,
+    pub busy: bool,
+    pub message: String,
+    pub error: bool,
+}
+
+impl AdbServiceState {
+    pub fn tracking_enabled(&self) -> bool {
+        !self.busy && !self.paused
+    }
+}
+
 /// MVI 中的 ViewState（不可变单一数据源状态）
 #[derive(Clone)]
 pub struct AppViewState {
+    pub adb_service: AdbServiceState,
     /// 当前在线的所有设备
     pub devices: Vec<Device>,
     /// 当前选中的设备索引
@@ -182,6 +197,7 @@ pub struct AppViewState {
 impl Default for AppViewState {
     fn default() -> Self {
         Self {
+            adb_service: AdbServiceState::default(),
             devices: Vec::new(),
             selected_device_idx: 0,
             selected_device_detail: None,

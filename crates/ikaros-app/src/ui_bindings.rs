@@ -15,6 +15,18 @@ pub fn bind_all(app: &AppWindow, tx: UnboundedSender<AppIntent>) {
     // 5. 绑定 Slint 回调到 MVI Intent 派发通道
     {
         let tx = tx.clone();
+        app.global::<App>().on_stop_adb_service(move || {
+            let _ = tx.send(AppIntent::StopAdbService);
+        });
+    }
+    {
+        let tx = tx.clone();
+        app.global::<App>().on_restart_adb_service(move || {
+            let _ = tx.send(AppIntent::RestartAdbService);
+        });
+    }
+    {
+        let tx = tx.clone();
         app.global::<App>().on_refresh_devices(move || {
             let _ = tx.send(AppIntent::RefreshDevices);
         });

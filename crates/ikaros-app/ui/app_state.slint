@@ -7,6 +7,15 @@ import { ScrcpyParameterInfo } from "scrcpy-parameter-help.slint";
 
 export global App {
     in property <string> app_version;
+    in property <bool> adb_service_busy;
+    in property <bool> adb_service_paused;
+    in property <bool> adb_service_error;
+    in property <string> adb_service_message;
+    in-out property <bool> stop_adb_on_exit: false;
+    in property <bool> stop_adb_save_failed;
+    callback restart_adb_service();
+    callback stop_adb_service();
+    callback stop_adb_on_exit_changed();
     in property <[DeviceItemData]> device_list: [];
     in-out property <int> selected_device_index: 0;
     in property <string> current_serial: "未连接";

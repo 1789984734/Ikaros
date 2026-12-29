@@ -13,6 +13,14 @@ impl DeviceUseCases {
         Self { repo }
     }
 
+    pub async fn stop_adb_server(&self) -> Result<(), DomainError> {
+        self.repo.stop_adb_server().await
+    }
+
+    pub async fn start_adb_server(&self) -> Result<(), DomainError> {
+        self.repo.start_adb_server().await
+    }
+
     /// 用例：获取当前所有可用连接的设备
     pub async fn get_devices(&self) -> Result<Vec<Device>, DomainError> {
         self.repo.list_devices().await

@@ -157,6 +157,57 @@ export component SettingsTab inherits PageScroll {
         }
     }
 
+    Surface {
+        height: adb-content.preferred-height;
+        adb-content := VerticalLayout {
+            padding: 18px;
+            spacing: 13px;
+            PreferenceHeader {
+                title: "ADB 服务";
+                glyph: @image-url("icons/terminal.svg");
+                Button {
+                    text: App.adb_service_paused ? "启动 ADB 服务" : "重启 ADB 服务";
+                    glyph: App.adb_service_paused ? @image-url("icons/play.svg") : @image-url("icons/refresh.svg");
+                    enabled: !App.adb_service_busy;
+                    clicked => { App.restart_adb_service(); }
+                }
+                Button {
+                    text: "停止 ADB 服务";
+                    glyph: @image-url("icons/stop.svg");
+                    danger: true;
+                    enabled: !App.adb_service_busy && !App.adb_service_paused;
+                    clicked => { App.stop_adb_service(); }
+                }
+            }
+            HorizontalLayout {
+                exit-label := Text {
+                    text: "退出应用时停止 ADB 服务";
+                    color: Theme.ink;
+                    font-size: Theme.body-size;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Switch {
+                    accessible-label: exit-label.text;
+                    checked <=> App.stop_adb_on_exit;
+                    toggled => { App.stop_adb_on_exit_changed(); }
+                }
+            }
+            Caption {
+                text: "重启或停止会中断投屏、录屏、传输和其他工具的 ADB 连接。手动停止后会暂停自动重连。";
+            }
+            if App.adb_service_message != "": Caption {
+                min-width: 0px;
+                text: App.adb_service_message;
+                color: App.adb_service_error ? Theme.danger : Theme.secondary;
+            }
+            if App.stop_adb_save_failed: Caption {
+                text: "无法保存 ADB 退出设置。请检查配置文件和目录权限。";
+                color: Theme.danger;
+            }
+        }
+    }
+
     PreferencesGroup {
         title: "Logcat 本地记录";
         glyph: @image-url("icons/logs.svg");
