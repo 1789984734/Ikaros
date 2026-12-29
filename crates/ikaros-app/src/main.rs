@@ -48,6 +48,28 @@ use mvi::{AppIntent, AppStore, AppViewState};
 
 slint::include_modules!();
 
+#[cfg(target_os = "windows")]
+fn init_windows_icon() -> Result<(), slint::PlatformError> {
+    use slint::winit_030::winit::{
+        platform::windows::{IconExtWindows, WindowAttributesExtWindows},
+        window::Icon,
+    };
+
+    // 窗口创建前同时指定标题栏和任务栏图标，复用 AppIcon.rc 中的图标组。
+    slint::BackendSelector::new()
+        .backend_name("winit".into())
+        .with_winit_window_attributes_hook(|attrs| match Icon::from_resource(1, None) {
+            Ok(icon) => attrs
+                .with_window_icon(Some(icon.clone()))
+                .with_taskbar_icon(Some(icon)),
+            Err(error) => {
+                tracing::warn!("加载 Windows 图标失败: {error}");
+                attrs
+            }
+        })
+        .select()
+}
+
 /// 确保 GUI 环境下的 PATH 包含内置工具目录及常见 Android SDK / 系统工具目录
 fn ensure_environment_path() {
     let mut current_paths: Vec<PathBuf> = std::env::var_os("PATH")
@@ -149,6 +171,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 4. 初始化 Slint UI 窗口
     #[cfg(target_os = "macos")]
     let _native_menu = macos_menu::init()?;
+    #[cfg(target_os = "windows")]
+    init_windows_icon()?;
     let app = AppWindow::new()?;
     app.global::<App>()
         .set_app_version(env!("CARGO_PKG_VERSION").into());

@@ -41,6 +41,7 @@ i-slint-backend-winit = { version = "=1.18.1", default-features = false, feature
 raw-window-handle = "0.6"
 
 [target.'cfg(target_os = "windows")'.dependencies]
+slint = { workspace = true, features = ["unstable-winit-030"] }
 windows-sys = { version = "0.61", features = [
     "Win32_Graphics_Dwm",
     "Win32_System_Threading",
@@ -60,6 +61,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "CALayer", "CAMetalLayer", "objc2-core-graphics"] }
 
 [build-dependencies]
+find-msvc-tools = "0.1.15"
 slint-build = { workspace = true }
 
 [dev-dependencies]

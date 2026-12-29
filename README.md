@@ -184,7 +184,7 @@ cargo fmt --all -- --check
 * 将其拖入 macOS Dock 栏常驻。
 
 ### 5. 打包生成 Windows 便携绿色分发包 (.zip)
-项目自带针对 Windows 平台的一键交叉编译与打包脚本：
+在 macOS 或 Linux 上安装 Zig 和 `cargo-zigbuild`，并通过 `rustup target add x86_64-pc-windows-gnu` 添加编译目标后，运行以下脚本。
 ```bash
 ./scripts/build_windows_dist.sh
 ```
@@ -195,6 +195,8 @@ cargo fmt --all -- --check
 3. 压缩生成完整的开箱即用 Zip 分发包：`dist/Ikaros-v<版本>-windows-x64.zip`。
 
 解压后直接双击 `ikaros.exe` 即可使用，对方电脑无需预先配置任何 Android SDK 或环境变量。
+
+Windows 版将 `assets/AppIcon.ico` 嵌入 `ikaros.exe`，文件资源管理器、窗口标题栏和任务栏共用这组图标。更新主图后，在 macOS 上运行 `python3 scripts/generate_icon.py --windows` 并提交生成的 ICO 文件。交叉编译使用 `zig rc`，在 Windows 上原生构建时，MSVC 使用 Windows SDK 的 `rc.exe`，MinGW 使用 `windres`。
 
 ### 6. 发布 GitHub Release
 
